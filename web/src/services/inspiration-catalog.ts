@@ -1,13 +1,14 @@
 /**
- * 全量灵感目录的运行时加载。
+ * 灵感轻量索引与按需详情加载。
  *
- * 3MB 量级的目录不打进主 JS，首页灵感大厅进入可视区域附近后按需拉取；
+ * 精选内容直接显示，静态卡片索引随后加载，完整提示词在打开详情时获取；
  * 浏览器 HTTP 缓存之外再做一层内存缓存，同一次会话只请求一遍。
  */
 import { catalogIdOf, curatedInspirations, type CreationInspiration, type InspirationSourceId } from "@/lib/inspirations/catalog";
 import { getPublicInspirationFeed, type InspirationFeed } from "@/services/api/inspiration-feed";
 import { localizeInspiration } from "@/lib/inspirations/localize";
 import { currentLocale } from "@/i18n";
+import { canvasTemplateCards } from "@/lib/inspirations/canvas-templates";
 
 /** manifest.json 里每个来源带的分类码译名表。 */
 type SourceManifest = { revision?: string; count?: number; categories?: Record<string, string> };
@@ -36,6 +37,16 @@ const CATALOG_SOURCES: { key: InspirationSourceId; file: string }[] = [
 ];
 
 let pending: Promise<InspirationCatalog> | null = null;
+
+/** 首屏直接使用随应用发布的精选内容，不等待目录或上新接口。 */
+export function initialInspirationCatalog(): InspirationCatalog {
+    return {
+        entries: [...canvasTemplateCards, ...curatedInspirations],
+        categoriesBySource: { original: [], "chatgpt-prompts": [], seedance: [], haohaoxue: [], youmind: [] },
+        revisions: {},
+        loadedAt: 0,
+    };
+}
 
 async function fetchJson<T>(url: string): Promise<T> {
     const response = await fetch(url, { headers: { Accept: "application/json" } });
@@ -102,18 +113,21 @@ function mergeFeed(entriesBySource: Map<InspirationSourceId, CreationInspiration
 }
 
 async function buildCatalog(): Promise<InspirationCatalog> {
-    const [manifest, feed, ...packs] = await Promise.all([
+    const [manifest, index] = await Promise.all([
         fetchJson<CatalogManifest>("/inspirations/manifest.json").catch(() => ({ sources: {} }) as CatalogManifest),
-        loadFeed(),
-        ...CATALOG_SOURCES.map((source) => fetchJson<unknown>(source.file).then((payload) => readEntries(payload, source.file))),
+        fetchJson<unknown>("/inspirations/index.json").then((payload) => readEntries(payload, "index.json")),
     ]);
 
     const entriesBySource = new Map<InspirationSourceId, CreationInspiration[]>();
-    CATALOG_SOURCES.forEach((source, index) => entriesBySource.set(source.key, [...packs[index]]));
-    entriesBySource.set("original", curatedInspirations);
+    CATALOG_SOURCES.forEach((source) =>
+        entriesBySource.set(
+            source.key,
+            index.filter((entry) => entry.sourceId === source.key),
+        ),
+    );
+    entriesBySource.set("original", [...canvasTemplateCards, ...curatedInspirations]);
     // 静态目录的分类名优先，上游新增的分类码再用上新接口带回的名称。
-    const labelsOf = (sourceId: InspirationSourceId) => ({ ...(feed?.categories?.[sourceId] ?? {}), ...(manifest.sources?.[sourceId]?.categories ?? {}) });
-    mergeFeed(entriesBySource, feed, labelsOf);
+    const labelsOf = (sourceId: InspirationSourceId) => ({ ...(manifest.sources?.[sourceId]?.categories ?? {}) });
 
     const categoriesBySource = {} as Record<InspirationSourceId, InspirationCategoryOption[]>;
     const revisions: Record<string, string> = {};
@@ -136,6 +150,42 @@ async function buildCatalog(): Promise<InspirationCatalog> {
         revisions,
         loadedAt: Date.now(),
     };
+}
+
+/** Feed availability must never delay the static gallery. */
+export async function appendInspirationFeed(catalog: InspirationCatalog): Promise<InspirationCatalog> {
+    const feed = await loadFeed();
+    if (!feed?.enabled) return catalog;
+    const grouped = new Map<InspirationSourceId, CreationInspiration[]>();
+    for (const entry of catalog.entries) {
+        const source = entry.sourceId ?? "original";
+        if (!grouped.has(source)) grouped.set(source, []);
+        grouped.get(source)!.push(entry);
+    }
+    for (const source of FEED_SOURCES) if (!grouped.has(source)) grouped.set(source, []);
+    mergeFeed(grouped, feed, (source) => feed.categories?.[source] ?? {});
+    return { ...catalog, entries: [...grouped.values()].flat() };
+}
+
+const details = new Map<string, Promise<CreationInspiration>>();
+export function loadInspirationDetail(item: CreationInspiration): Promise<CreationInspiration> {
+    if (!item.detailPath) return Promise.resolve(item);
+    const path = item.detailPath;
+    if (!/^\/inspirations\/details\/[a-f0-9]{24}\.json$/.test(path)) return Promise.reject(new Error("无效的灵感详情地址"));
+    let pendingDetail = details.get(path);
+    if (!pendingDetail) {
+        pendingDetail = fetchJson<CreationInspiration>(path)
+            .then((loaded) => {
+                if (catalogIdOf(loaded) !== catalogIdOf(item) || !loaded.prompt) throw new Error("灵感详情不匹配");
+                return loaded;
+            })
+            .catch((error) => {
+                details.delete(path);
+                throw error;
+            });
+        details.set(path, pendingDetail);
+    }
+    return pendingDetail;
 }
 
 /** 管理员改了上新开关或刚同步完，下次进入灵感大厅重新拉取。 */

@@ -1792,7 +1792,7 @@ export default function CreatePage() {
                                     </div>
                                 }
                             >
-                                {!workspaceTeamId && <InspirationHall onUse={(item) => startPrompt(item.mode, fillablePrompt(item))} />}
+                                {!workspaceTeamId && <InspirationHall onUse={(item) => startPrompt(item.mode, fillablePrompt(item))} onRequireLogin={() => openAuth()} />}
                             </Suspense>
                             {inspirationSourcesVisible ? (
                                 <div className="creation-source-notice">

@@ -15,7 +15,10 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { catalogIdOf, inspirationSourceOf, inspirationSources, type CreationInspiration, type InspirationSourceId } from "@/lib/inspirations/catalog";
 import { isFreshInspiration, localDayKey, orderInspirationsByLatest, orderInspirationsForToday } from "@/lib/inspirations/daily-order";
 import { isCustomInspiration, resolveInspirations } from "@/lib/inspirations/resolve";
-import { loadInspirationCatalog, type InspirationCatalog } from "@/services/inspiration-catalog";
+import { initialInspirationCatalog, loadInspirationCatalog, loadInspirationDetail, appendInspirationFeed, type InspirationCatalog } from "@/services/inspiration-catalog";
+import { inspirationKind } from "@/lib/inspirations/canvas-templates";
+import { useNavigate } from "react-router";
+import { workspacePath } from "@/lib/workspace-routes";
 import { useInspirationStore } from "@/stores/use-inspiration-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { InspirationCover, InspirationDetailModal } from "./inspiration-detail-modal";
@@ -25,7 +28,7 @@ import { translate } from "@/i18n";
 
 type SourceFilter = "all" | InspirationSourceId;
 type ViewFilter = "all" | "favorites" | "hidden";
-type ModeFilter = "all" | CreationInspiration["mode"];
+type ModeFilter = "all" | "canvas" | CreationInspiration["mode"];
 type SortKey = "daily" | "latest" | "title";
 /** 分类标签比编辑器里的选项多一个条目数，用于在标签上显示数量。 */
 type CategoryChoice = InspirationCategoryChoice & { count: number };
@@ -70,8 +73,11 @@ function downloadText(text: string, fileName: string) {
     URL.revokeObjectURL(url);
 }
 
-export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) => void }) {
+export function InspirationHall({ onUse, onRequireLogin }: { onUse: (item: CreationInspiration) => void; onRequireLogin?: () => void }) {
     const { message, modal } = App.useApp();
+    const navigate = useNavigate();
+    const creatingTemplate = useRef(false);
+    const detailRequest = useRef(0);
     const inspirationSourcesVisible = useUserStore((state) => state.features.inspirationSourcesVisible);
 
     const custom = useInspirationStore((state) => state.custom);
@@ -87,7 +93,7 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
     const exportPayload = useInspirationStore((state) => state.exportPayload);
     const importPayload = useInspirationStore((state) => state.importPayload);
 
-    const [catalog, setCatalog] = useState<InspirationCatalog | null>(null);
+    const [catalog, setCatalog] = useState<InspirationCatalog | null>(initialInspirationCatalog);
     const [shouldLoadCatalog, setShouldLoadCatalog] = useState(false);
     const [loadError, setLoadError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
@@ -95,7 +101,7 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
     const sectionRef = useRef<HTMLElement>(null);
 
     const [source, setSource] = useState<SourceFilter>("all");
-    const [modeFilter, setModeFilter] = useState<ModeFilter>("all");
+    const [modeFilter, setModeFilter] = useState<ModeFilter>(() => (new URLSearchParams(window.location.search).get("inspiration") === "canvas" ? "canvas" : "all"));
     const [category, setCategory] = useState("all");
     const [view, setView] = useState<ViewFilter>("all");
     const [sort, setSort] = useState<SortKey>("daily");
@@ -136,6 +142,9 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
         loadInspirationCatalog()
             .then((loaded) => {
                 if (!cancelled) setCatalog(loaded);
+                return appendInspirationFeed(loaded).then((updated) => {
+                    if (!cancelled) setCatalog(updated);
+                });
             })
             .catch((error) => {
                 if (!cancelled) setLoadError(error instanceof Error ? error.message : translateStudio("studioCopy.s80b1cbee27e8"));
@@ -206,14 +215,14 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
 
     /** 图片 / 视频 / 文本是库里的两大主类（文本较少），按当前视图与来源统计数量。 */
     const modeCounts = useMemo(() => {
-        const counts: Record<ModeFilter, number> = { all: 0, image: 0, video: 0, text: 0 };
+        const counts: Record<ModeFilter, number> = { all: 0, image: 0, video: 0, text: 0, canvas: 0 };
         const pool = view === "hidden" ? hiddenItems : resolved;
         const favoriteSet = new Set(favorites);
         for (const item of pool) {
             if (view === "favorites" && !favoriteSet.has(catalogIdOf(item))) continue;
             if (source !== "all" && (item.sourceId ?? "original") !== source) continue;
             counts.all += 1;
-            counts[item.mode] += 1;
+            counts[inspirationKind(item)] += 1;
         }
         return counts;
     }, [view, resolved, hiddenItems, favorites, source]);
@@ -226,6 +235,7 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
                     { label: translateStudio("studioCopy.sd24c10d37db0"), value: "image" },
                     { label: translateStudio("studioCopy.sc20f7618d330"), value: "video" },
                     { label: translateStudio("studioCopy.sdd81861811e5"), value: "text" },
+                    { label: currentLocale() === "zh-CN" ? "画布" : "Canvas", value: "canvas" },
                 ] as const
             ).map((option) => ({
                 value: option.value,
@@ -247,7 +257,7 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
         const filtered = pool.filter((item) => {
             if (view === "favorites" && !favoriteSet.has(catalogIdOf(item))) return false;
             if (source !== "all" && (item.sourceId ?? "original") !== source) return false;
-            if (modeFilter !== "all" && item.mode !== modeFilter) return false;
+            if (modeFilter !== "all" && inspirationKind(item) !== modeFilter) return false;
             if (category !== "all" && (item.category?.trim() ?? "") !== category) return false;
             if (!keyword) return true;
             const haystack = [item.title, item.description, item.category, categoryLabel(item), ...(item.tags ?? [])].join(" ").toLowerCase();
@@ -280,12 +290,54 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
     };
 
     const handleUse = useCallback(
-        (item: CreationInspiration) => {
-            setDetail(null);
-            onUse(item);
+        async (item: CreationInspiration) => {
+            if (!item.canvasTemplateId) {
+                setDetail(null);
+                onUse(item);
+                return;
+            }
+            if (creatingTemplate.current) return;
+            if (!useUserStore.getState().user?.id) {
+                onRequireLogin?.();
+                return;
+            }
+            creatingTemplate.current = true;
+            const hide = message.loading({ content: currentLocale() === "zh-CN" ? "正在创建画布…" : "Creating canvas…", duration: 0 });
+            try {
+                const { createInspirationCanvas } = await import("@/services/inspiration-canvas");
+                const result = await createInspirationCanvas(item.canvasTemplateId);
+                if (result.syncError) message.warning("画布已保存到本地，服务端同步失败，请在画布内重试同步");
+                setDetail(null);
+                navigate(workspacePath(`/canvas/${result.id}`));
+            } catch (error) {
+                message.error(error instanceof Error ? error.message : "创建画布失败");
+            } finally {
+                hide();
+                creatingTemplate.current = false;
+            }
         },
-        [onUse],
+        [onUse, onRequireLogin, message, navigate],
     );
+
+    const openEntry = async (item: CreationInspiration, edit = false) => {
+        const request = ++detailRequest.current;
+        const hide = message.loading({ content: currentLocale() === "zh-CN" ? "正在打开灵感…" : "Loading inspiration…", duration: 0 });
+        try {
+            const loaded = await loadInspirationDetail(item);
+            if (request !== detailRequest.current) return;
+            const resolved = resolveInspirations([loaded], { ...overlay, custom: [], hidden: [] })[0];
+            const complete = isCustomInspiration(catalogIdOf(item)) ? item : resolved;
+            if (!complete) return;
+            if (edit) {
+                setEditing(complete);
+                setEditorOpen(true);
+            } else setDetail(complete);
+        } catch (error) {
+            message.error(error instanceof Error ? error.message : "加载灵感失败");
+        } finally {
+            hide();
+        }
+    };
 
     const handleCopy = useCallback(
         (text: string, label: string) => {
@@ -470,10 +522,9 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
             ) : null}
 
             <div className="inspiration-hall-results">
+                {loadError ? <WorkspaceErrorState title={translateStudio("studioCopy.s80b1cbee27e8")} description={loadError} onRetry={() => setReloadKey((key) => key + 1)} /> : null}
                 {!shouldLoadCatalog ? (
                     <div className="inspiration-hall-deferred" aria-hidden="true" />
-                ) : loadError ? (
-                    <WorkspaceErrorState title={translateStudio("studioCopy.s80b1cbee27e8")} description={loadError} onRetry={() => setReloadKey((key) => key + 1)} />
                 ) : !catalog || !hydrated ? (
                     <WorkspaceLoadingState label={translateStudio("studioCopy.sa9f29e5358cb")} rows={3} />
                 ) : paged.length ? (
@@ -489,15 +540,14 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
                                         hidden={view === "hidden"}
                                         showSources={inspirationSourcesVisible}
                                         categoryLabel={categoryLabel(item)}
-                                        onOpen={() => setDetail(item)}
+                                        onOpen={() => void openEntry(item)}
                                         onToggleFavorite={() => toggleFavorite(id)}
                                         onRestore={() => {
                                             restoreEntry(id);
                                             message.success(translateStudio("studioCopy.s9f005232e9d9"));
                                         }}
                                         onEdit={() => {
-                                            setEditing(item);
-                                            setEditorOpen(true);
+                                            void openEntry(item, true);
                                         }}
                                         onDelete={() => handleDelete(item)}
                                     />

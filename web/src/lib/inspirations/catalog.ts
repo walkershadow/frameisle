@@ -74,6 +74,10 @@ export function inspirationSourceOf(item: CreationInspiration): InspirationSourc
  * 两者合起来作为收藏、隐藏、改写的稳定键。
  */
 export type CreationInspiration = {
+    /** Gallery cards fetch the full prompt only when opened. */
+    detailPath?: string;
+    canvasTemplateId?: string;
+    previewVideo?: string;
     originalPrompt?: string;
     english?: { title: string; description: string; prompt: string; provenance: "upstream" | "translated" };
     id?: string;

@@ -1,0 +1,26 @@
+[
+    {
+        "id": "ugc-product",
+        "title": "人物持物 · 日常产品演示",
+        "imagePrompt": "A candid vertical 9:16 smartphone photograph of an original fictional 28-year-old woman at a bright lived-in kitchen counter. Shoulder-length chestnut curls, light freckles across the nose, small round silver earrings; wearing a cream cotton T-shirt and olive linen trousers. She looks directly at the lens with a friendly mid-conversation expression and holds a single matte cobalt-blue unbranded reusable water bottle upright at chest height, fingers anatomically natural and the bottle fully visible. Window side light, real skin texture, a slightly rumpled dish towel in the background, subtle phone grain, relaxed non-commercial composition. Single image, no collage, no text, no logos, no watermark.",
+        "videoPrompt": "Create one continuous ten-second vertical 9:16 smartphone-style UGC product demonstration using the reference image as the opening frame. Preserve the exact adult woman's face, chestnut curls, freckles, silver earrings, cream T-shirt and the cobalt-blue bottle shape. 0–2 seconds: she makes eye contact and raises the bottle slightly. 2–6 seconds: she turns the bottle slowly a quarter turn to show its shape, with relaxed natural fingers. 6–8 seconds: she places it upright on the counter. 8–10 seconds: she smiles and gestures once toward the bottle, ending with a clear product view. Small natural handheld sway, consistent window lighting and kitchen background. No cuts, no duplicated object, no distorted hands, no invented lettering, no captions. Do not claim any product performance. Natural room ambience if supported.",
+        "sourceUrl": "https://x.com/kumo0x/status/2130663070900867273",
+        "description": "固定人物与商品外观，首帧生成后制作 10 秒持物演示。"
+    },
+    {
+        "id": "ugc-kitchen",
+        "title": "厨房操作 · 披萨切片",
+        "imagePrompt": "Vertical 9:16 realistic smartphone photo, camera fixed at chest height across a small pizzeria work counter. An original fictional 30-year-old female cook with dark brown hair in a loose bun, brown eyes and a tiny freckle on the left cheek, wearing a burgundy cotton T-shirt and a beige bib apron. A round freshly baked margherita pizza rests flat on a wooden cutting board in front of her. Her right hand holds a realistic metal rolling pizza cutter by its black handle above the near edge of the pizza; left hand rests safely beside the board, away from the cutting path. Stainless steel hood in the background, warm overhead light, a little flour on the counter, authentic skin texture, candid phone grain. Clear hand geometry and simple composition. Single frame, no text, no logos, no collage.",
+        "videoPrompt": "Ten-second vertical 9:16 kitchen demonstration. Use the supplied image as the opening frame and preserve the exact adult cook, apron, pizza, cutting board and kitchen. Locked smartphone on the counter, no camera cuts. 0–2 seconds: the cook positions the rolling pizza cutter at the far edge. 2–7 seconds: one slow straight continuous rolling cut across the pizza, wheel contacting the crust, left hand kept safely off the cutting path. 7–10 seconds: she lifts the cutter away and smiles toward camera; the pizza stays on the board. Realistic contact and weight, warm kitchen lighting, consistent facial identity. No levitating food, no additional hands or tools, no text or logos. Kitchen room tone if available.",
+        "sourceUrl": "https://x.com/kumo0x/status/2131678856037720092",
+        "description": "用明确的分段动作制作 10 秒厨房操作，检查手部与物体接触。"
+    },
+    {
+        "id": "ugc-fitness",
+        "title": "健身人物 · 动作开头",
+        "imagePrompt": "A full-body vertical 9:16 candid smartphone photograph of an original fictional 29-year-old athletic woman, medium-brown skin, oval face, dark curly hair tied in a high ponytail, small silver stud earrings. She wears a cobalt blue fitted athletic T-shirt, charcoal full-length leggings and white training shoes. Standing naturally facing camera in a spacious modest gym, feet hip-width apart, arms relaxed, entire body and feet visible with generous space to either side. Rubber floor, distant exercise equipment, slightly uneven overhead fluorescent lighting, natural skin texture, subtle phone grain. Calm friendly expression. No other people, no mirrors facing camera, no text, no logos, no collage.",
+        "videoPrompt": "Make one ten-second vertical 9:16 continuous fitness-creator clip from the supplied full-body starting image. Keep the same fictional adult woman's face, dark curly ponytail, blue athletic T-shirt, charcoal leggings and white shoes. Fixed eye-level smartphone, full body visible throughout. 0–2 seconds: she smiles at the viewer and shifts weight. 2–8 seconds: she performs two relaxed side steps to her right then two to her left, gently swinging her arms in time, a simple warm-up movement, feet staying on the floor. 8–10 seconds: she returns to the starting stance and gives a small friendly wave. Plausible balance, stable limbs and gym geometry. No cuts, no acrobatics, no body transformation, no text, no logos. This is an original motion prompt, not a replication of another person's dance.",
+        "sourceUrl": "https://x.com/scalewithanas/status/2131886365079937119",
+        "description": "保持人物与服装一致，以全身首帧制作 10 秒简洁健身动作。"
+    }
+]

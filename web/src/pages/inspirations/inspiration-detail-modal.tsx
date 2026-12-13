@@ -64,7 +64,11 @@ export function InspirationDetailModal({
             {item ? (
                 <div className="inspiration-detail-layout">
                     <div className="inspiration-detail-cover">
-                        <InspirationCover key={item.image} image={item.image} />
+                        {item.previewVideo ? (
+                            <video className="h-full w-full object-contain" controls playsInline preload="none" poster={item.image} src={item.previewVideo} aria-label={item.title} />
+                        ) : (
+                            <InspirationCover key={item.image} image={item.image} />
+                        )}
                     </div>
 
                     <div className="inspiration-detail-panel">
@@ -121,7 +125,7 @@ export function InspirationDetailModal({
                                 ) : null}
                                 <MetaRow label={translateStudio("studioCopy.s515559957fd3")}>{categoryLabel(item)}</MetaRow>
                                 <MetaRow label={translateStudio("studioCopy.sba40014ff496")}>
-                                    {modeLabels[item.mode]}
+                                    {item.canvasTemplateId ? (currentLocale() === "zh-CN" ? "画布模板" : "Canvas template") : modeLabels[item.mode]}
                                     {item.ratio ? ` · ${item.ratio}` : ""}
                                 </MetaRow>
                                 {item.tags?.length ? (
@@ -170,7 +174,7 @@ export function InspirationDetailModal({
                                     onUse(item);
                                 }}
                             >
-                                {translateStudio("studioCopy.scb7310df3470")}
+                                {item.canvasTemplateId ? (currentLocale() === "zh-CN" ? "使用此画布模板" : "Use canvas template") : translateStudio("studioCopy.scb7310df3470")}
                             </Button>
                         </div>
                     </div>

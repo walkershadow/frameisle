@@ -1,0 +1,29 @@
+import { instantiateCanvasTemplate } from "@/lib/inspirations/canvas-templates";
+import { encodeChannelModel, useConfigStore } from "@/stores/use-config-store";
+import { useUserStore } from "@/stores/use-user-store";
+import { getActiveUserScope } from "@/lib/user-scope";
+import { useCanvasStore, flushCanvasStorePersistence } from "@/stores/canvas/use-canvas-store";
+import { createCanvasProjectWithRemoteSync, hasRemoteUserDataSyncSession } from "@/services/user-data-sync";
+
+export async function createInspirationCanvas(templateId: string) {
+    const user = useUserStore.getState().user;
+    if (!user?.id) throw new Error("请先登录，再使用画布模板");
+    if (!useCanvasStore.getState().hydrated || !hasRemoteUserDataSyncSession()) throw new Error("账号画布正在同步，请稍后重试");
+    const scope = getActiveUserScope();
+    const channels = useConfigStore.getState().config.channels;
+    const select = (key: string) => {
+        const channel = channels.find((item) => item.models.includes(key));
+        if (!channel) throw new Error(`当前账号未提供模板模型 ${key}，请先检查模型配置`);
+        return encodeChannelModel(channel.id, key);
+    };
+    const template = instantiateCanvasTemplate(templateId, { image: select("gpt-image-2.6-count-fd-1"), video: select("wb-seedance-2-fast") });
+    for (const node of template.nodes) {
+        if (node.type === "image" || node.type === "video") {
+            node.metadata = { ...node.metadata, content: new URL(`/inspirations/canvas/${templateId}.${node.type === "image" ? "jpg" : "mp4"}`, window.location.origin).href, status: "success" };
+        }
+    }
+    const created = await createCanvasProjectWithRemoteSync(template.title, undefined, { nodes: template.nodes, connections: template.connections });
+    await flushCanvasStorePersistence();
+    if (scope !== getActiveUserScope() || user.id !== useUserStore.getState().user?.id) throw new Error("账号已切换，请在原账号查看新建画布");
+    return created;
+}
