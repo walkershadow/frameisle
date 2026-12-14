@@ -1,9 +1,12 @@
 ---
+
 title: HTTP API 合同
 description: 信封、错误码与 OpenAPI
 ---
 
 # HTTP API 合同
+
+`POST /api/admin/redeem-batches` 支持 `allowedCapability: "models"`、`allowedModelIds: string[]`（1–200 个启用模型，不可重复）和 `grantValidityDays: number`（1–3650 整数）。其它范围不接受模型范围或积分有效期。批次列表与明细返回这两个字段。兑换仍使用原有兑换接口，但指定模型兑换所得计入受限积分，普通余额不增加；钱包余额刷新后显示 `kind=redeem` 的模型范围和到期时间。兑换码核销、受限额度、兑换流水共同回滚，重复核销和单账号批次限兑规则继续有效。
 
 ## 指定用户的受限积分赠送
 

@@ -1,9 +1,12 @@
 ---
+
 title: 代码功能地图
 description: 从产品功能快速定位主要代码入口
 ---
 
 # 代码功能地图
+
+指定模型兑换码：`app/redeem_model_scope.go` 校验批次模型和有效天数；`repository/finance_redeem.go` 原子核销并生成 `CreditGrant`；前端 `redemption-codes-panel.tsx` / `redemption-codes-modals.tsx` 负责批次表单、确认与范围展示。
 
 ## 定向受限积分
 

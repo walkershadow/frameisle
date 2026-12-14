@@ -1,6 +1,7 @@
 export const giftCreditMessages = {
     "zh-CN": {
         manualGrant: "定向赠送",
+        redeemGrant: "兑换码受限积分",
         dailyGrant: "每日赠送",
         backToFamilies: "← 返回全部模型分类",
         trialTitle: "你有 {{amount}} 赠送积分，可以先试试视频创作",
@@ -20,6 +21,7 @@ export const giftCreditMessages = {
     },
     "en-US": {
         manualGrant: "Personal gift",
+        redeemGrant: "Restricted redemption credits",
         dailyGrant: "Daily gift",
         backToFamilies: "← Back to all model families",
         trialTitle: "You have {{amount}} gift credits. Try creating a video",

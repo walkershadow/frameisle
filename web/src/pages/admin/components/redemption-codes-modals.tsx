@@ -4,7 +4,9 @@ import { App, Button, Form, Input, InputNumber, Popconfirm, Segmented, Space, Sw
 import { AdminDrawer, AdminModal } from "@/pages/admin/ui/overlays";
 import { Ban, Copy, KeyRound, TicketCheck } from "lucide-react";
 import { formatCredits } from "@/constant/credits";
-import { disableAdminRedeemCode, listAdminRedeemBatchCodes, redeemCapabilityLabel, type AdminRedeemCode, type RedeemAllowedCapability, type RedeemBatch } from "@/services/api/wallet";
+import { disableAdminRedeemCode, listAdminRedeemBatchCodes, listAdminAllChannelModels, redeemCapabilityLabel, type AdminRedeemCode, type RedeemAllowedCapability, type RedeemBatch } from "@/services/api/wallet";
+import { useQuery } from "@tanstack/react-query";
+import { channelModelLabel } from "@/lib/channel-model-label";
 import { AdminDataTable, AdminExportButton, AdminStatusBadge, AdminTableEmpty } from "./admin-ui";
 import { useEffect, useRef, useState } from "react";
 import { type ColumnsType } from "antd/es/table";
@@ -52,6 +54,16 @@ export function CreateRedeemBatchDrawer({
     const watchedOnePerUser = Form.useWatch("onePerUser", form);
     const watchedAllowedCapability = Form.useWatch("allowedCapability", form) as RedeemAllowedCapability | undefined;
     const watchedExpiresAt = Form.useWatch("expiresAt", form) as string | undefined;
+    const watchedModelIds = Form.useWatch("allowedModelIds", form) as string[] | undefined;
+    const watchedGrantDays = Form.useWatch("grantValidityDays", form) as number | undefined;
+    const catalog = useQuery({ queryKey: ["admin-redeem-models"], queryFn: listAdminAllChannelModels, enabled: open && watchedAllowedCapability === "models" });
+    const modelLabels = (ids?: string[]) =>
+        (ids || [])
+            .map((id) => {
+                const item = catalog.data?.models.find((model) => model.id === id);
+                return item ? `${channelModelLabel(item)} (${id})` : id;
+            })
+            .join("、");
     return (
         <>
             <AdminDrawer
@@ -122,8 +134,8 @@ export function CreateRedeemBatchDrawer({
                         </div>
                         <Form.Item
                             name="expiresAt"
-                            label="过期时间"
-                            extra="留空表示永久有效；最终以服务器时间为准。"
+                            label="兑换码过期时间"
+                            extra="按当前设备时区输入；留空表示兑换码永久有效。与兑换后积分的有效期分开计算。"
                             rules={[
                                 {
                                     validator: (_, value) => {
@@ -136,16 +148,48 @@ export function CreateRedeemBatchDrawer({
                         >
                             <Input type="datetime-local" aria-label="批次过期时间" />
                         </Form.Item>
-                        <Form.Item name="allowedCapability" label="可用能力范围" extra="可选。限制本次卡密积分仅能用于图片或视频（充值渠道通用积分无限制，Agent 对话也不受限制）。">
+                        <Form.Item name="allowedCapability" label="可用能力范围" extra="指定模型时，兑换所得计入受限积分，只能用于所选具体模型，与后台定向赠送使用相同扣减规则。">
                             <Segmented
                                 block
                                 options={[
                                     { label: "无限制", value: "" },
                                     { label: "仅限图片", value: "image" },
                                     { label: "仅限视频", value: "video" },
+                                    { label: "指定模型", value: "models" },
                                 ]}
                             />
                         </Form.Item>
+                        {watchedAllowedCapability === "models" ? (
+                            <>
+                                <Form.Item
+                                    name="allowedModelIds"
+                                    label="可用模型"
+                                    rules={[{ required: true, type: "array", min: 1, max: 200 }, { validator: () => (catalog.data && !catalog.isError ? Promise.resolve() : Promise.reject(new Error("请等待模型目录加载成功"))) }]}
+                                    extra="可多选。同名模型的不同线路需分别选择；兑换不会额外开放模型访问权限。"
+                                >
+                                    <Select
+                                        mode="multiple"
+                                        showSearch
+                                        optionFilterProp="label"
+                                        loading={catalog.isPending}
+                                        options={(catalog.data?.models || []).filter((item) => item.enabled && item.channelEnabled).map((item) => ({ value: item.id, label: `${channelModelLabel(item)} · ${item.channelName} (${item.id})` }))}
+                                    />
+                                </Form.Item>
+                                {catalog.isError ? (
+                                    <p role="alert">
+                                        模型目录加载失败。<Button onClick={() => void catalog.refetch()}>重试</Button>
+                                    </p>
+                                ) : null}
+                                <Form.Item
+                                    name="grantValidityDays"
+                                    label="兑换后积分有效天数"
+                                    rules={[{ required: true, type: "number", min: 1, max: 3650 }, { validator: (_, value) => (Number.isInteger(value) ? Promise.resolve() : Promise.reject(new Error("请输入整数天数"))) }]}
+                                    extra="从每次成功兑换起计算，按连续 24 小时为一天；到期后不可使用。"
+                                >
+                                    <InputNumber min={1} max={3650} precision={0} />
+                                </Form.Item>
+                            </>
+                        ) : null}
                         <div className="mb-5 flex items-center justify-between gap-4 rounded-lg border border-[var(--admin-card-border)] px-3.5 py-2.5">
                             <div className="min-w-0">
                                 <div className="text-[13px] font-medium text-[var(--admin-text-primary)]">限制单账号兑换次数</div>
@@ -173,7 +217,10 @@ export function CreateRedeemBatchDrawer({
                             </div>
                             <div>
                                 <dt>可用范围</dt>
-                                <dd>{redeemCapabilityLabel(watchedAllowedCapability)}</dd>
+                                <dd>
+                                    {redeemCapabilityLabel(watchedAllowedCapability)}
+                                    {watchedAllowedCapability === "models" ? `：${modelLabels(watchedModelIds)}；兑换后 ${watchedGrantDays || 30} 天` : ""}
+                                </dd>
                             </div>
                             <div>
                                 <dt>账号限兑</dt>
@@ -225,7 +272,10 @@ export function CreateRedeemBatchDrawer({
                             </div>
                             <div>
                                 <dt>可用范围</dt>
-                                <dd>{redeemCapabilityLabel(pending.allowedCapability)}</dd>
+                                <dd>
+                                    {redeemCapabilityLabel(pending.allowedCapability)}
+                                    {pending.allowedCapability === "models" ? `：${modelLabels(pending.allowedModelIds)}；兑换后 ${pending.grantValidityDays} 天` : ""}
+                                </dd>
                             </div>
                             <div>
                                 <dt>账号限兑</dt>
@@ -475,6 +525,11 @@ export function RedeemBatchCodesModal({ batch, onClose, onBatchChanged }: { batc
                 <span>总数 {batchSummary?.count ?? batch?.count ?? 0}</span>
                 <span>{batchSummary?.expiresAt || batch?.expiresAt ? `到期 ${formatTime(batchSummary?.expiresAt || batch?.expiresAt)}` : "永久有效"}</span>
                 <span>创建 {formatTime(batchSummary?.createdAt || batch?.createdAt)}</span>
+                {batch?.allowedCapability === "models" ? (
+                    <p>
+                        可用模型：{batch.allowedModelIds?.join("、")}；积分自兑换后 {batch.grantValidityDays} 天有效。
+                    </p>
+                ) : null}
                 {(batchSummary?.allowedCapability ?? batch?.allowedCapability) ? (
                     <AdminStatusBadge label={redeemCapabilityLabel(batchSummary?.allowedCapability ?? batch?.allowedCapability)} tone={(batchSummary?.allowedCapability ?? batch?.allowedCapability) === "image" ? "warning" : "info"} />
                 ) : (

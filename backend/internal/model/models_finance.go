@@ -131,9 +131,10 @@ type BillingOrder struct {
 }
 
 const (
-	RedeemCapabilityAll   = ""
-	RedeemCapabilityImage = "image"
-	RedeemCapabilityVideo = "video"
+	RedeemCapabilityAll    = ""
+	RedeemCapabilityImage  = "image"
+	RedeemCapabilityVideo  = "video"
+	RedeemCapabilityModels = "models"
 )
 
 type RedeemBatch struct {
@@ -143,6 +144,8 @@ type RedeemBatch struct {
 	Note               string     `json:"note" gorm:"size:500"`
 	OnePerUser         bool       `json:"onePerUser" gorm:"not null;default:false"`
 	AllowedCapability  string     `json:"allowedCapability" gorm:"size:24;not null;default:''"`
+	AllowedModelIDs    []string   `json:"allowedModelIds" gorm:"serializer:json;type:text"`
+	GrantValidityDays  int        `json:"grantValidityDays" gorm:"not null;default:0"`
 	CreatedBy          string     `json:"createdBy" gorm:"index;size:36"`
 	CodesCipher        string     `json:"-" gorm:"type:text"`
 	ExpiresAt          *time.Time `json:"expiresAt" gorm:"index"`

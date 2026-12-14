@@ -12,7 +12,7 @@ import { AdminDataTable, AdminRowActions, AdminStatusBadge, AdminTableEmpty, typ
 import { Select } from "@/components/ui/base/select";
 import { BatchStatusDistribution, CreateRedeemBatchDrawer, GeneratedCodesModal, RedeemBatchCodesModal } from "./redemption-codes-modals";
 
-export type RedeemFormValues = { amount?: number | null; count?: number | null; note?: string; onePerUser?: boolean; allowedCapability?: RedeemAllowedCapability; expiresAt?: string };
+export type RedeemFormValues = { amount?: number | null; count?: number | null; note?: string; onePerUser?: boolean; allowedCapability?: RedeemAllowedCapability; allowedModelIds?: string[]; grantValidityDays?: number; expiresAt?: string };
 export type PendingRedeemBatch = {
     amountMicrocredits: number;
     count: number;
@@ -20,13 +20,15 @@ export type PendingRedeemBatch = {
     note?: string;
     onePerUser: boolean;
     allowedCapability: RedeemAllowedCapability;
+    allowedModelIds: string[];
+    grantValidityDays: number;
     expiresAt?: string;
 };
 type BatchValidity = "all" | "active" | "expired";
 export type DetailStatus = "all" | "available" | "redeemed" | "expired" | "disabled";
 
 export const MICRO_CREDITS_PER_CREDIT = 1_000_000;
-export const DEFAULT_CREATE_VALUES: RedeemFormValues = { amount: 10, count: 10, onePerUser: false, allowedCapability: "" };
+export const DEFAULT_CREATE_VALUES: RedeemFormValues = { amount: 10, count: 10, onePerUser: false, allowedCapability: "", allowedModelIds: [], grantValidityDays: 30 };
 export const GENERATED_PREVIEW_LIMIT = 200;
 export const DETAIL_STATUS_LABELS: Record<DetailStatus, string> = {
     all: "全部状态",
@@ -145,6 +147,8 @@ export default function RedemptionCodesPanel({ createOpen, onCreateOpenChange, o
             note: values.note?.trim() || undefined,
             onePerUser: Boolean(values.onePerUser),
             allowedCapability: values.allowedCapability || "",
+            allowedModelIds: values.allowedCapability === "models" ? values.allowedModelIds || [] : [],
+            grantValidityDays: values.allowedCapability === "models" ? values.grantValidityDays || 30 : 0,
             expiresAt,
         });
     };
@@ -160,6 +164,8 @@ export default function RedemptionCodesPanel({ createOpen, onCreateOpenChange, o
                 note: pendingCreate.note,
                 onePerUser: pendingCreate.onePerUser,
                 allowedCapability: pendingCreate.allowedCapability,
+                allowedModelIds: pendingCreate.allowedModelIds,
+                grantValidityDays: pendingCreate.grantValidityDays,
                 expiresAt: pendingCreate.expiresAt,
             });
             setPendingCreate(null);
@@ -224,6 +230,11 @@ export default function RedemptionCodesPanel({ createOpen, onCreateOpenChange, o
                     <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate font-medium">{batch.note || "未备注批次"}</span>
                         {batch.allowedCapability ? <AdminStatusBadge label={redeemCapabilityLabel(batch.allowedCapability)} tone={batch.allowedCapability === "image" ? "warning" : "info"} /> : null}
+                        {batch.allowedCapability === "models" ? (
+                            <div className="text-xs text-[var(--admin-text-muted)]">
+                                {batch.allowedModelIds?.join("、")} · 兑换后 {batch.grantValidityDays} 天
+                            </div>
+                        ) : null}
                         {batch.onePerUser ? <AdminStatusBadge label="限兑 1 次" tone="info" /> : null}
                     </div>
                     <div className="mt-0.5 text-xs text-foreground/45">{formatTime(batch.createdAt)}</div>

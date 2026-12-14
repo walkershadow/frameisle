@@ -62,3 +62,39 @@ func TestAdminCreateRedeemBatchAllowedCapability(t *testing.T) {
 		t.Fatalf("wallet income note = %q, want substring 仅限图片", note)
 	}
 }
+
+func TestAdminCreateAndRedeemModelBatch(t *testing.T) {
+	db := newSQLiteTestDB(t)
+	if err := db.AutoMigrate(&model.SystemSetting{}, &model.User{}, &model.CreditAccount{}, &model.CreditGrant{}, &model.CreditLedgerEntry{}, &model.RedeemBatch{}, &model.RedeemCode{}, &model.AdminAuditEvent{}, &model.ModelChannel{}, &model.ChannelModel{}); err != nil {
+		t.Fatal(err)
+	}
+	svc := &Service{repo: repository.New(db), dataDir: t.TempDir()}
+	admin := &model.User{ID: "admin", Role: model.UserRoleAdmin, Status: model.UserStatusActive}
+	user := &model.User{ID: "recipient", Username: "recipient", Role: model.UserRoleUser, Status: model.UserStatusActive}
+	db.Create(user)
+	db.Create(&model.ModelChannel{ID: "c", Scope: model.ChannelScopeSystem, Enabled: true})
+	db.Create(&model.ChannelModel{ID: "cm", ChannelID: "c", ModelKey: "video", Capability: "video", Enabled: true})
+	req := CreateRedeemBatchRequest{AmountMicrocredits: 50 * CreditScale, Count: 1, AllowedCapability: model.RedeemCapabilityModels, AllowedModelIDs: []string{"cm"}, GrantValidityDays: 30}
+	if _, err := svc.AdminCreateRedeemBatch(user, req); err == nil {
+		t.Fatal("non-admin created batch")
+	}
+	created, err := svc.AdminCreateRedeemBatch(admin, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := svc.RedeemCredits(user, created.Codes[0], "")
+	if err != nil || account.AvailableMicrocredits != 0 {
+		t.Fatalf("redeem %+v %v", account, err)
+	}
+	var grant model.CreditGrant
+	if err := db.First(&grant, "user_id = ?", user.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if grant.Kind != "redeem" || grant.AvailableMicrocredits != 50*CreditScale || !strings.Contains(grant.ScopeSnapshot, `"cm"`) {
+		t.Fatalf("grant %+v", grant)
+	}
+	page, err := svc.AdminRedeemBatchPage(admin, AdminListQuery{Page: 1, Limit: 10})
+	if err != nil || len(page.Batches) != 1 || len(page.Batches[0].AllowedModelIDs) != 1 || page.Batches[0].GrantValidityDays != 30 {
+		t.Fatalf("batch page %+v %v", page, err)
+	}
+}

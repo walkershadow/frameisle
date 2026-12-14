@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 121
+const CurrentSchemaVersion int64 = 122
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -435,6 +435,16 @@ var schemaMigrations = []migration{
 	}},
 	{version: 120, name: "creation_funnel_events", checksum: "sha256:creation-funnel-events-v120", apply: func(tx *gorm.DB) error { return tx.AutoMigrate(&model.CreationEvent{}) }},
 	{version: 121, name: "manual_restricted_grants", checksum: "sha256:manual-restricted-grants-v121", apply: migrateManualRestrictedGrants},
+	{version: 122, name: "redeem_model_grants", checksum: "sha256:redeem-model-grants-v122", apply: func(tx *gorm.DB) error {
+		for _, field := range []string{"AllowedModelIDs", "GrantValidityDays"} {
+			if !tx.Migrator().HasColumn(&model.RedeemBatch{}, field) {
+				if err := tx.Migrator().AddColumn(&model.RedeemBatch{}, field); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}},
 }
 
 func migrateRedeemBatchLimitsAndCapabilityPools(tx *gorm.DB) error {

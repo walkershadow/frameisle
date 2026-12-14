@@ -1,9 +1,12 @@
 ---
+
 title: 后端数据库
 description: 影策后端核心持久化表与状态边界
 ---
 
 # 后端数据库
+
+兑换码指定模型范围（Schema v122）：`redeem_batches.allowed_model_ids` 保存所选系统渠道模型 ID 的 JSON 数组，`grant_validity_days` 保存兑换后有效天数（1–3650）。仅 `allowed_capability=models` 使用这些字段；旧批次仍按原有能力余额发放。成功兑换生成 `credit_grants.kind=redeem`，ID 取兑换码 ID，scope 仅含指定模型，到账与核销、积分流水在同一事务提交。兑换码有效期仅控制可否兑换；受限积分从成功兑换起按连续 24 小时计算有效天数。
 
 ## 定向受限积分赠送（Schema v121）
 

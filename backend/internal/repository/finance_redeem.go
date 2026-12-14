@@ -3,6 +3,7 @@
 package repository
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -84,7 +85,7 @@ func (r *Repository) AdminRedeemBatches(keyword string, validity string, limit i
 	}
 	now := time.Now()
 	listQuery := query.Select(`redeem_batches.id, redeem_batches.amount_microcredits, redeem_batches.count,
-		redeem_batches.note, redeem_batches.one_per_user, redeem_batches.allowed_capability, redeem_batches.created_by, redeem_batches.expires_at, redeem_batches.created_at,
+		redeem_batches.note, redeem_batches.one_per_user, redeem_batches.allowed_capability, redeem_batches.allowed_model_ids, redeem_batches.grant_validity_days, redeem_batches.created_by, redeem_batches.expires_at, redeem_batches.created_at,
 		(SELECT COUNT(*) FROM redeem_codes rc WHERE rc.batch_id = redeem_batches.id AND rc.status = 'unused' AND (rc.expires_at IS NULL OR rc.expires_at > ?)) AS available_count,
 		(SELECT COUNT(*) FROM redeem_codes rc WHERE rc.batch_id = redeem_batches.id AND rc.status = 'redeemed') AS redeemed_count,
 		(SELECT COUNT(*) FROM redeem_codes rc WHERE rc.batch_id = redeem_batches.id AND rc.status = 'disabled') AS disabled_count,
@@ -156,12 +157,13 @@ func (r *Repository) RedeemCode(userID string, codeHash string, redeemedIP strin
 			return ErrRedeemCodeInvalid
 		}
 		allowedCapability := model.RedeemCapabilityAll
+		var batch model.RedeemBatch
 		if code.BatchID != "" {
-			var batch model.RedeemBatch
-			if err := tx.Select("id, one_per_user, allowed_capability").First(&batch, "id = ?", code.BatchID).Error; err != nil {
-				if !errors.Is(err, gorm.ErrRecordNotFound) {
-					return err
+			if err := tx.First(&batch, "id = ?", code.BatchID).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return ErrRedeemCodeInvalid
 				}
+				return err
 			} else {
 				allowedCapability = strings.ToLower(strings.TrimSpace(batch.AllowedCapability))
 				if batch.OnePerUser {
@@ -177,6 +179,9 @@ func (r *Repository) RedeemCode(userID string, codeHash string, redeemedIP strin
 				}
 			}
 		}
+		if allowedCapability != model.RedeemCapabilityAll && allowedCapability != model.RedeemCapabilityImage && allowedCapability != model.RedeemCapabilityVideo && allowedCapability != model.RedeemCapabilityModels {
+			return ErrRedeemCodeInvalid
+		}
 		query := tx.Model(&model.RedeemCode{}).Where("id = ? AND status = ?", code.ID, model.RedeemCodeUnused)
 		if code.ExpiresAt != nil {
 			query = query.Where("expires_at > ?", now)
@@ -187,6 +192,20 @@ func (r *Repository) RedeemCode(userID string, codeHash string, redeemedIP strin
 		}
 		if updated.RowsAffected != 1 {
 			return ErrRedeemCodeInvalid
+		}
+		if allowedCapability == model.RedeemCapabilityModels {
+			if len(batch.AllowedModelIDs) == 0 || batch.GrantValidityDays < 1 || batch.GrantValidityDays > 3650 {
+				return errors.New("invalid restricted redemption scope")
+			}
+			scope, err := json.Marshal(model.CreditGrantScope{Capabilities: []string{}, ModelIDs: batch.AllowedModelIDs})
+			if err != nil {
+				return err
+			}
+			grant := model.CreditGrant{ID: code.ID, UserID: userID, Kind: "redeem", BusinessDay: now.UTC().Format("2006-01-02"), PolicyID: batch.ID, PeriodStart: now.UTC(), PeriodEnd: now.UTC().Add(time.Duration(batch.GrantValidityDays) * 24 * time.Hour), ScopeSnapshot: string(scope), GrantedMicrocredits: code.AmountMicrocredits, AvailableMicrocredits: code.AmountMicrocredits, CreatedBy: batch.CreatedBy, Note: "兑换码积分（指定模型）", CreatedAt: now, UpdatedAt: now}
+			if err := tx.Create(&grant).Error; err != nil {
+				return err
+			}
+			return tx.Create(&model.CreditLedgerEntry{ID: newRepositoryID(), UserID: userID, Type: model.CreditLedgerRedeem, AmountMicrocredits: code.AmountMicrocredits, AvailableAfterMicrocredits: account.AvailableMicrocredits, ReservedAfterMicrocredits: account.ReservedMicrocredits, RedeemCodeID: code.ID, Note: "兑换码积分（指定模型，计入受限积分）"}).Error
 		}
 		balanceColumn := "available_microcredits"
 		generalDelta := code.AmountMicrocredits

@@ -2,7 +2,7 @@ import { http } from "@/services/api/request";
 import type { ModelTag } from "@/lib/model-tags";
 import type { AuthLoginMode } from "@/services/api/auth";
 
-export type RedeemAllowedCapability = "" | "image" | "video";
+export type RedeemAllowedCapability = "" | "image" | "video" | "models";
 
 export type CreditAccount = {
     userId: string;
@@ -291,6 +291,7 @@ export type EmailSetting = {
 };
 
 export function redeemCapabilityLabel(capability?: RedeemAllowedCapability | string): string {
+    if (capability === "models") return "指定模型";
     switch (capability) {
         case "image":
             return "仅限图片";
@@ -302,6 +303,8 @@ export function redeemCapabilityLabel(capability?: RedeemAllowedCapability | str
 }
 
 export type RedeemBatch = {
+    allowedModelIds?: string[];
+    grantValidityDays?: number;
     id: string;
     amountMicrocredits: number;
     count: number;
@@ -635,7 +638,7 @@ export function listAdminRedeemBatches(params: AdminFinanceListParams = {}) {
     return http.get<{ batches: RedeemBatch[]; total: number; page: number; pageSize: number }>("/admin/redeem-batches", { params });
 }
 
-export function createAdminRedeemBatch(input: { amountMicrocredits: number; count: number; note?: string; onePerUser?: boolean; allowedCapability?: RedeemAllowedCapability; expiresAt?: string }) {
+export function createAdminRedeemBatch(input: { amountMicrocredits: number; count: number; note?: string; onePerUser?: boolean; allowedCapability?: RedeemAllowedCapability; allowedModelIds?: string[]; grantValidityDays?: number; expiresAt?: string }) {
     return http.post<{ batch: RedeemBatch; codes: string[] }>("/admin/redeem-batches", input, { timeout: 30_000 });
 }
 

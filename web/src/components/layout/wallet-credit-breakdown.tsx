@@ -20,7 +20,7 @@ export function WalletCreditBreakdown({ balance }: { balance: CreditBalance }) {
                         {balance.grants.map((grant) => (
                             <li key={grant.id} className="border border-border p-3">
                                 <p>
-                                    {t(grant.kind === "manual" ? "giftCredits.manualGrant" : "giftCredits.dailyGrant")} · {grant.business_day} ·{" "}
+                                    {t(grant.kind === "redeem" ? "giftCredits.redeemGrant" : grant.kind === "manual" ? "giftCredits.manualGrant" : "giftCredits.dailyGrant")} · {grant.business_day} ·{" "}
                                     {t(Date.parse(grant.expires_at) <= Date.parse(balance.as_of) ? "creditBalance.expired" : Date.parse(grant.starts_at) > Date.parse(balance.as_of) ? "creditBalance.pending" : "creditBalance.active")}
                                 </p>
                                 <p>

@@ -85,6 +85,8 @@ type CreateRedeemBatchRequest struct {
 	Note               string     `json:"note"`
 	OnePerUser         bool       `json:"onePerUser"`
 	AllowedCapability  string     `json:"allowedCapability"`
+	AllowedModelIDs    []string   `json:"allowedModelIds"`
+	GrantValidityDays  int        `json:"grantValidityDays"`
 	ExpiresAt          *time.Time `json:"expiresAt"`
 }
 
@@ -206,7 +208,11 @@ func (s *Service) AdminCreateRedeemBatch(actor *model.User, req CreateRedeemBatc
 	if capErr != nil {
 		return nil, capErr
 	}
-	batch := model.RedeemBatch{ID: newID(), AmountMicrocredits: req.AmountMicrocredits, Count: req.Count, Note: truncateRunes(strings.TrimSpace(req.Note), 500), OnePerUser: req.OnePerUser, AllowedCapability: allowedCapability, CreatedBy: actor.ID, ExpiresAt: req.ExpiresAt}
+	modelIDs, scopeErr := s.validateRedeemModelScope(allowedCapability, req.AllowedModelIDs, req.GrantValidityDays)
+	if scopeErr != nil {
+		return nil, scopeErr
+	}
+	batch := model.RedeemBatch{ID: newID(), AmountMicrocredits: req.AmountMicrocredits, Count: req.Count, Note: truncateRunes(strings.TrimSpace(req.Note), 500), OnePerUser: req.OnePerUser, AllowedCapability: allowedCapability, AllowedModelIDs: modelIDs, GrantValidityDays: req.GrantValidityDays, CreatedBy: actor.ID, ExpiresAt: req.ExpiresAt}
 	codes := make([]string, 0, req.Count)
 	items := make([]model.RedeemCode, 0, req.Count)
 	for range req.Count {
@@ -234,7 +240,7 @@ func (s *Service) AdminCreateRedeemBatch(actor *model.User, req CreateRedeemBatc
 	if err := s.repo.CreateRedeemBatch(&batch, items); err != nil {
 		return nil, err
 	}
-	if err := s.appendAdminAudit(actor, "redeem_batch.create", "redeem_batch", batch.ID, "创建兑换码批次", map[string]any{"count": batch.Count, "amountMicrocredits": batch.AmountMicrocredits, "onePerUser": batch.OnePerUser, "allowedCapability": batch.AllowedCapability}); err != nil {
+	if err := s.appendAdminAudit(actor, "redeem_batch.create", "redeem_batch", batch.ID, "创建兑换码批次", map[string]any{"count": batch.Count, "amountMicrocredits": batch.AmountMicrocredits, "onePerUser": batch.OnePerUser, "allowedCapability": batch.AllowedCapability, "allowedModelIds": batch.AllowedModelIDs, "grantValidityDays": batch.GrantValidityDays}); err != nil {
 		return nil, err
 	}
 	return &CreateRedeemBatchResult{Batch: batch, Codes: codes}, nil
@@ -248,8 +254,10 @@ func normalizeRedeemAllowedCapability(raw string) (string, error) {
 		return model.RedeemCapabilityImage, nil
 	case model.RedeemCapabilityVideo:
 		return model.RedeemCapabilityVideo, nil
+	case model.RedeemCapabilityModels:
+		return model.RedeemCapabilityModels, nil
 	default:
-		return "", BadAuthRequest("兑换码限制能力仅支持无限制、图片或视频")
+		return "", BadAuthRequest("兑换码限制能力仅支持无限制、图片、视频或指定模型")
 	}
 }
 
