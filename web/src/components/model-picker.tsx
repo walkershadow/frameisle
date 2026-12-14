@@ -292,7 +292,6 @@ export function ModelPicker({
                     <div className="canvas-model-picker-two-pane">
                         <button
                             type="button"
-                            data-model-picker-item
                             className="canvas-model-picker-back"
                             onClick={() => {
                                 setActiveGroupKey(null);

@@ -138,6 +138,8 @@ test("目录刷新失败保留缓存模型的正常选择", async () => {
 
 test("模型详情可返回分类并选择另一大类", async () => {
     const { changes } = await mount();
+    await act(async () => menu().dispatchEvent(new dom.KeyboardEvent("keydown", { key: "Home", bubbles: true }) as unknown as KeyboardEvent));
+    expect(document.activeElement?.classList.contains("canvas-model-picker-option")).toBe(true);
     await click("返回全部模型分类");
     await click("分组B");
     await click("线路B");
