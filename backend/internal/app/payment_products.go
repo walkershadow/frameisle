@@ -35,7 +35,30 @@ func (s *Service) TopupProducts(actor *model.User) ([]model.TopupProduct, error)
 		return nil, err
 	}
 	sortTopupProductsByCurrency(visible, settings.DefaultCurrency)
-	return decorateTopupProducts(visible, time.Now()), nil
+	visible = decorateTopupProducts(visible, time.Now())
+	var limitedIDs []string
+	for _, product := range visible {
+		if product.SaleStrategy == model.TopupSaleStrategyTest {
+			limitedIDs = append(limitedIDs, product.ID)
+		}
+	}
+	counts, err := s.repo.TopupLifetimePurchaseCounts(actor.ID, limitedIDs)
+	if err != nil {
+		return nil, err
+	}
+	for index := range visible {
+		product := &visible[index]
+		if product.SaleStrategy != model.TopupSaleStrategyTest {
+			continue
+		}
+		remaining := max(int64(0), int64(product.PeriodPurchaseLimit)-counts[product.ID])
+		product.PurchaseRemaining = &remaining
+		if remaining == 0 {
+			product.CanPurchase = false
+			product.SaleStatus = "limit_reached"
+		}
+	}
+	return visible, nil
 }
 
 func (s *Service) AdminTopupProducts(actor *model.User) ([]model.TopupProduct, error) {
@@ -177,7 +200,7 @@ func topupProductFromRequest(id, actorID string, request TopupProductRequest, st
 	if strategy == "" {
 		strategy = model.TopupSaleStrategyUnlimited
 	}
-	if strategy != model.TopupSaleStrategyUnlimited && strategy != model.TopupSaleStrategyPeriodic && strategy != model.TopupSaleStrategyInventory && strategy != model.TopupSaleStrategyTimed {
+	if strategy != model.TopupSaleStrategyUnlimited && strategy != model.TopupSaleStrategyPeriodic && strategy != model.TopupSaleStrategyInventory && strategy != model.TopupSaleStrategyTimed && strategy != model.TopupSaleStrategyTest {
 		return nil, BadAuthRequest("上架策略无效")
 	}
 	if strategy == model.TopupSaleStrategyPeriodic && (request.PeriodDays <= 0 || request.PeriodDays > 3650 || request.PeriodPurchaseLimit <= 0 || request.PeriodPurchaseLimit > 100000) {
@@ -185,6 +208,12 @@ func topupProductFromRequest(id, actorID string, request TopupProductRequest, st
 	}
 	if strategy == model.TopupSaleStrategyInventory && request.StockTotal <= 0 {
 		return nil, BadAuthRequest("库存性商品库存必须大于 0")
+	}
+	if strategy == model.TopupSaleStrategyTest {
+		if request.PeriodPurchaseLimit <= 0 || request.PeriodPurchaseLimit > 100000 {
+			return nil, BadAuthRequest("测试商品需设置每用户累计限购次数（1-100000）")
+		}
+		request.PeriodDays = 0
 	}
 	if strategy == model.TopupSaleStrategyTimed && (request.SaleStartAt == nil || request.SaleEndAt == nil || !request.SaleEndAt.After(*request.SaleStartAt)) {
 		return nil, BadAuthRequest("限时商品必须设置有效的发售和结束时间")

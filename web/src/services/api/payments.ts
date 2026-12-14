@@ -23,7 +23,7 @@ export type PaymentMethod = {
     icon?: string;
 };
 
-export type TopupSaleStrategy = "unlimited" | "periodic" | "inventory" | "timed";
+export type TopupSaleStrategy = "unlimited" | "periodic" | "inventory" | "timed" | "test";
 
 /** credits 发放积分；storage 扩容账号文件容量，storageDurationDays 为 0 表示永久。 */
 export type TopupProductKind = "credits" | "storage";
@@ -44,6 +44,7 @@ export type TopupProduct = {
     saleStrategy: TopupSaleStrategy;
     periodDays?: number;
     periodPurchaseLimit?: number;
+    purchaseRemaining?: number;
     stockTotal?: number;
     stockRemaining?: number;
     saleStartAt?: string;

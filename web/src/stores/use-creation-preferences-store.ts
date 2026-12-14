@@ -15,6 +15,7 @@ export type CreationImagePreferences = {
 };
 
 export type CreationVideoPreferences = {
+    model?: string;
     ratio?: string;
     seconds?: string;
     videoQuality?: string;
@@ -22,6 +23,7 @@ export type CreationVideoPreferences = {
 
 export type CreationComposerPreferences = {
     mode?: CreationModePreference;
+    text?: { model: string };
     image?: CreationImagePreferences;
     video?: CreationVideoPreferences;
 };
@@ -30,6 +32,7 @@ type CreationPreferencesStore = {
     hydrated: boolean;
     preferences: CreationComposerPreferences;
     rememberMode: (mode: CreationModePreference) => void;
+    rememberTextModel: (model: string) => void;
     rememberImageSettings: (settings: CreationImagePreferences) => void;
     rememberVideoSettings: (settings: CreationVideoPreferences) => void;
 };
@@ -58,6 +61,7 @@ function normalizeVideoPreferences(value: unknown): CreationVideoPreferences | u
     if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
     const raw = value as Record<string, unknown>;
     const preferences = {
+        ...(nonEmptyString(raw.model) ? { model: raw.model } : {}),
         ...(nonEmptyString(raw.ratio) ? { ratio: raw.ratio } : {}),
         ...(nonEmptyString(raw.seconds) ? { seconds: raw.seconds } : {}),
         ...(nonEmptyString(raw.videoQuality) ? { videoQuality: raw.videoQuality } : {}),
@@ -70,10 +74,12 @@ export function normalizeCreationComposerPreferences(value: unknown): CreationCo
     const raw = value as Record<string, unknown>;
     const image = normalizeImagePreferences(raw.image);
     const video = normalizeVideoPreferences(raw.video);
+    const text = raw.text && typeof raw.text === "object" ? (raw.text as Record<string, unknown>).model : undefined;
     return {
         ...(raw.mode === "text" || raw.mode === "image" || raw.mode === "video" ? { mode: raw.mode } : {}),
         ...(image ? { image } : {}),
         ...(video ? { video } : {}),
+        ...(nonEmptyString(text) ? { text: { model: text } } : {}),
     };
 }
 
@@ -83,6 +89,7 @@ export const useCreationPreferencesStore = create<CreationPreferencesStore>()(
             hydrated: false,
             preferences: {},
             rememberMode: (mode) => set((state) => ({ preferences: { ...state.preferences, mode } })),
+            rememberTextModel: (model) => set((state) => ({ preferences: { ...state.preferences, text: { model } } })),
             rememberImageSettings: (settings) => set((state) => ({ preferences: { ...state.preferences, image: { ...state.preferences.image, ...settings } } })),
             rememberVideoSettings: (settings) => set((state) => ({ preferences: { ...state.preferences, video: { ...state.preferences.video, ...settings } } })),
         }),

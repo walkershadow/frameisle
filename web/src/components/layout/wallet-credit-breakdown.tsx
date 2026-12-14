@@ -10,6 +10,7 @@ export function WalletCreditBreakdown({ balance }: { balance: CreditBalance }) {
                 {t("creditBalance.restricted")}: {amount(balance.restricted.available)} · {t("creditBalance.reserved")}: {amount(balance.restricted.reserved)}
             </p>
             <p className="text-foreground/60">{t("creditBalance.hint")}</p>
+            {BigInt(balance.restricted.available) > BigInt(0) ? <p className="text-primary">{t("giftCredits.availableHint")}</p> : null}
             {balance.grants.length === 0 ? (
                 <p>{t("creditBalance.empty")}</p>
             ) : (

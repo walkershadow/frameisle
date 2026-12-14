@@ -194,6 +194,10 @@ type ComposerProps = {
     imageProfile: ImageCapabilityConfig;
     config: AiConfig;
     onModelChange: (value: string) => void;
+    modelFilter?: (model: string) => boolean;
+    canFilterGiftModels?: boolean;
+    filterGiftModels?: boolean;
+    onToggleGiftModels?: () => void;
     ratio: string;
     setRatio: (value: string) => void;
     seconds: string;
@@ -651,12 +655,18 @@ export function CreationComposer(props: ComposerProps) {
                         onChange={props.onModelChange}
                         capability={props.mode}
                         requirements={props.modelRequirements}
+                        modelFilter={props.modelFilter}
                         className="creation-model-picker"
                         placeholder={translateStudio("studioCopy.s9318be163367", { p0: modeLabels[props.mode] })}
                         showSelectedPrice={false}
                         showOptionPrices
                         variant="creation"
                     />
+                    {props.canFilterGiftModels ? (
+                        <button type="button" className="creation-chat-control" aria-pressed={props.filterGiftModels} title={translateStudio("giftCredits.filterHint")} onClick={props.onToggleGiftModels}>
+                            {translateStudio(props.filterGiftModels ? "giftCredits.eligibleModels" : "giftCredits.allModels")}
+                        </button>
+                    ) : null}
                     {props.mode === "video" || (props.mode === "image" && imageSettingsSupported) ? <GenerationSettingsMenu {...props} /> : null}
                     {props.mode === "video" ? <DurationMenu profile={props.videoProfile} seconds={props.seconds} onChange={props.setSeconds} /> : null}
                     {props.mode === "text" ? (

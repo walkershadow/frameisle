@@ -16,6 +16,7 @@ import { studioMessages } from "./studio-messages";
 import { studioCopy } from "./studio-copy";
 import { modelPickerMessages } from "./model-picker-messages";
 import { generationProgressMessages } from "./generation-progress-messages";
+import { giftCreditMessages } from "./gift-credit-messages";
 
 const CORE_CATALOGS: Record<AppLocale, object> = { "zh-CN": zhCN, "en-US": enUS, "fr-FR": frFR, "de-DE": deDE, "ja-JP": jaJP, "ko-KR": koKR };
 
@@ -31,6 +32,7 @@ function buildResources(): Resource {
                     studioCopy: code === "zh-CN" ? studioCopy["zh-CN"] : studioCopy["en-US"],
                     modelPicker: code === "zh-CN" ? modelPickerMessages["zh-CN"] : modelPickerMessages["en-US"],
                     generationProgress: code === "zh-CN" ? generationProgressMessages["zh-CN"] : generationProgressMessages["en-US"],
+                    giftCredits: code === "zh-CN" ? giftCreditMessages["zh-CN"] : giftCreditMessages["en-US"],
                     personalAppearance: personalAppearanceMessages[code],
                     personalAvatar: personalAvatarMessages[code],
                     ...Object.fromEntries(Object.entries(AREA_CATALOGS).map(([area, catalog]) => [area, catalog[code]])),

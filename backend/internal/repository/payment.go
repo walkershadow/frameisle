@@ -42,6 +42,22 @@ func (r *Repository) TopupProducts(includeDisabled bool) ([]model.TopupProduct, 
 	return products, err
 }
 
+func (r *Repository) TopupLifetimePurchaseCounts(userID string, productIDs []string) (map[string]int64, error) {
+	counts := make(map[string]int64)
+	if len(productIDs) == 0 {
+		return counts, nil
+	}
+	var rows []struct {
+		ProductID string
+		Count     int64
+	}
+	err := r.db.Model(&model.PaymentOrder{}).Select("product_id, COUNT(*) AS count").Where("user_id = ? AND product_id IN ? AND status <> ?", userID, productIDs, model.PaymentOrderClosed).Group("product_id").Scan(&rows).Error
+	for _, row := range rows {
+		counts[row.ProductID] = row.Count
+	}
+	return counts, err
+}
+
 func (r *Repository) TopupProduct(id string) (*model.TopupProduct, error) {
 	var product model.TopupProduct
 	return &product, r.db.First(&product, "id = ?", strings.TrimSpace(id)).Error
@@ -127,6 +143,19 @@ func (r *Repository) CreatePaymentOrderWithProductReservation(order *model.Payme
 		}
 		if strategy == model.TopupSaleStrategyTimed && ((product.SaleStartAt != nil && now.Before(*product.SaleStartAt)) || (product.SaleEndAt != nil && !now.Before(*product.SaleEndAt))) {
 			return ErrTopupUnavailable
+		}
+		if strategy == model.TopupSaleStrategyTest {
+			if product.PeriodPurchaseLimit <= 0 {
+				return ErrTopupUnavailable
+			}
+			// 商品锁串行化并发下单。待付款与结果不确定的订单也占名额，确认关闭后才释放。
+			var count int64
+			if err := tx.Model(&model.PaymentOrder{}).Where("user_id = ? AND product_id = ? AND status <> ?", order.UserID, product.ID, model.PaymentOrderClosed).Count(&count).Error; err != nil {
+				return err
+			}
+			if count >= int64(product.PeriodPurchaseLimit) {
+				return ErrTopupUnavailable
+			}
 		}
 		if strategy == model.TopupSaleStrategyPeriodic && product.PeriodDays > 0 && product.PeriodPurchaseLimit > 0 {
 			// 未关闭的订单都占用周期名额：只数已入账订单的话，用户可以先建多笔

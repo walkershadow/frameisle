@@ -533,13 +533,15 @@ export default function AdminPaymentsPage() {
             render: (_, product) => {
                 const strategy = product.saleStrategy || "unlimited";
                 const label =
-                    strategy === "periodic"
-                        ? `周期 ${product.periodDays} 天 / ${product.periodPurchaseLimit} 次`
-                        : strategy === "inventory"
-                          ? `库存 ${product.stockRemaining ?? 0} / ${product.stockTotal ?? 0}`
-                          : strategy === "timed"
-                            ? `${product.saleStatus === "upcoming" ? "待发售" : product.saleStatus === "ended" ? "已结束" : "限时"}`
-                            : "不限量";
+                    strategy === "test"
+                        ? `测试 / For test · 每用户累计 ${product.periodPurchaseLimit} 次`
+                        : strategy === "periodic"
+                          ? `周期 ${product.periodDays} 天 / ${product.periodPurchaseLimit} 次`
+                          : strategy === "inventory"
+                            ? `库存 ${product.stockRemaining ?? 0} / ${product.stockTotal ?? 0}`
+                            : strategy === "timed"
+                              ? `${product.saleStatus === "upcoming" ? "待发售" : product.saleStatus === "ended" ? "已结束" : "限时"}`
+                              : "不限量";
                 return <span className="text-xs">{label}</span>;
             },
         },
@@ -1170,12 +1172,23 @@ export default function AdminPaymentsPage() {
                         <Select
                             options={[
                                 { value: "unlimited", label: "不限量（默认）" },
+                                { value: "test", label: "测试 / For test（每用户累计限购）" },
                                 { value: "periodic", label: "周期性" },
                                 { value: "inventory", label: "库存性" },
                                 { value: "timed", label: "限时性" },
                             ]}
                         />
                     </Form.Item>
+                    {selectedProductStrategy === "test" ? (
+                        <Form.Item
+                            name="periodPurchaseLimit"
+                            label="每用户累计可购买次数"
+                            extra="不限时间，每个账号单独计数；待付款订单占用名额，确认关闭后释放，已支付订单永久计入。其他商品不受影响。"
+                            rules={[{ required: true }, { type: "integer", min: 1, max: 100000 }]}
+                        >
+                            <InputNumber min={1} max={100000} precision={0} className="w-full" placeholder="例如：1" />
+                        </Form.Item>
+                    ) : null}
                     {selectedProductStrategy === "periodic" ? (
                         <div className="grid grid-cols-2 gap-3">
                             <Form.Item name="periodDays" label="周期天数" rules={[{ required: true }, { type: "number", min: 1, max: 3650 }]}>

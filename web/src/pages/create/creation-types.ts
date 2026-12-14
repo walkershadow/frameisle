@@ -61,7 +61,7 @@ export const modeLabels: Record<CreationMode, string> = {
         return translate("create.mode.video");
     },
 };
-export const defaultCreationMode: CreationMode = "image";
+export const defaultCreationMode: CreationMode = "video";
 export const shotScriptLabels: Record<CreationMode, string> = {
     get text() {
         return translate("create.shotScript.text");

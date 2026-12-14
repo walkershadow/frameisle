@@ -28,8 +28,8 @@ export function BalanceMigrationPanel({ onChanged }: { onChanged: () => Promise<
     };
     if (query.isError) return <Alert type="error" title={zh ? "无法读取余额迁移状态" : "Could not load migration status"} action={<Button onClick={() => void query.refetch()}>Retry</Button>} />;
     if (!query.data) return null;
-    const { enabled, migrations } = query.data;
-    if (!enabled && migrations.length === 0) return null;
+    const { migrations } = query.data;
+    if (migrations.length === 0) return null;
     const status = (value: string) =>
         ({
             awaiting_authorization: zh ? "等待旧站授权" : "Awaiting source authorization",
@@ -42,16 +42,6 @@ export function BalanceMigrationPanel({ onChanged }: { onChanged: () => Promise<
     return (
         <section className="space-y-3" aria-label={zh ? "旧站余额迁移" : "Balance migration"}>
             <strong>{zh ? "旧站余额迁移" : "Move your legacy balance"}</strong>
-            <p>
-                {zh
-                    ? "仅迁移旧站 USD 剩余付费额度（含管理员调整），赠送权益留旧。旧站 10 points/USD → 新站 100 points/USD。默认成功一次，再次迁移请联系管理员。"
-                    : "Move your remaining USD paid balance, including admin adjustments. Gifts stay on the old site. 10 legacy points/USD → 100 new points/USD. One successful transfer by default; contact an admin for another."}
-            </p>
-            <p>
-                {zh
-                    ? "请从旧站钱包发起迁移，随后在新站确认收款账号，将取得的授权码填回旧站。这里可查看或恢复已有记录。"
-                    : "Start in the old site's wallet, confirm your receiving account here, then paste the code back on the old site. Existing transfers can be reviewed or recovered below."}
-            </p>
             {migrations.map((m) => (
                 <div key={m.id} className="space-y-1">
                     <p>

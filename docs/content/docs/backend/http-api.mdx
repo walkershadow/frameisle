@@ -148,6 +148,8 @@ REST 请求字段为 `model`，MCP 生成工具为 `request.model`，均可传�
 
 充值商品的 amountFen/chargeAmountFen 表示各自币种最小单位（USD 美分、CNY 分），creditsMicrocredits 为现有微积分单位。不要把商品金额当作 points。创建订单的幂等键限制与生成相同，内部按 API Key 加键摘要进入原 PaymentOrder 幂等字段，独立于生成请求命名空间；同 Key 重试复用订单，换商品/渠道/明确支付方式报冲突。创建每用户 20 次/小时，另受原待支付订单和商品库存/限购约束。
 
+充值商品支持 `saleStrategy: "test"`（测试 / For test），使用 `periodPurchaseLimit` 设置每用户累计购买上限（1–100000），不随周期重置。登录用户商品列表返回该账号的 `purchaseRemaining`；名额用尽时 `saleStatus: "limit_reached"`、`canPurchase: false`。后端建单在商品锁内再次校验；已入账、待付款及结果不确定订单均占名额，确认关闭后才释放。同幂等键仍返回原订单。该限制按商品独立计算，不影响其他正常充值商品。
+
 充值查单按原支付服务的用户归属授权，同用户持 payments:read 的 Key 可读取自己的订单，与生成任务的原 Key 限制不同。返回的收银台地址来自归属已校验的原订单，不把平台 Key 放进链接。收银台链接和二维码应仅交给用户，不应公开记录。查单只读本地状态，支付回调和既有后台核对负责更新；超时可用原键重试找回订单，不能由客户端声明成功或重下新单代替恢复。建单不代表付款成功，不自动扣卡或提前入账。
 
 `request` 沿用对应公开视频、图片或 Chat Completions 的 JSON 参数；视频/图片需要 model、prompt，文本需要 model、messages，已知字段仍按模型能力校验，多传未知字段忽略。图片工具本轮只接入 JSON 生图，不提供 multipart 编辑上传。所有生成工具均异步返回 task_id、request_id 和 status，文本 stream 参数不把 MCP 转为文本流。完成图片结果使用自有资源 URL，文本返回保存的完整 Chat Completion，视频返回公开 Video 对象，不透传供应商临时地址。

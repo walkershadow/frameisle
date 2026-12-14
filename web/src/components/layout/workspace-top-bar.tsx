@@ -15,6 +15,7 @@ import { useThemeStore } from "@/stores/use-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
+import { formatMicrocreditsExact } from "@/lib/credit-balance";
 import { useSpaceCreditOverview } from "@/hooks/use-space-credit-overview";
 import { openWorkspaceWallet } from "@/lib/workspace-wallet";
 import { workspacePageTitleKey } from "@/lib/workspace-page-title";
@@ -33,7 +34,8 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const BalanceMark = useThemePack()?.creditMark ?? Coins;
     const { pathname } = useLocation();
     const teamId = teamIdFromPath(pathname);
-    const { availableMicrocredits } = useWalletBalance(user?.id, creditsEnabled && !teamsEnabled);
+    const { availableMicrocredits, balance: creditBalance } = useWalletBalance(user?.id, creditsEnabled && !teamsEnabled);
+    const gift = creditBalance ? formatMicrocreditsExact(creditBalance.restricted.available) : "0";
     const overview = useSpaceCreditOverview();
     const data = overview.isError ? undefined : overview.data;
     const scopedCredit = data?.spaces.find((space) => space.teamId === teamId);
@@ -72,10 +74,11 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
                                 {teamTotal && <small>{teamTotal}</small>}
                             </button>
                         ) : (
-                            <button type="button" className="app-workspace-topbar-credit-pill" aria-label={t("shell.openWallet", { balance })} onClick={() => openWorkspaceWallet()}>
+                            <button type="button" className="app-workspace-topbar-credit-pill" aria-label={t("giftCredits.balanceHint", { balance, gift })} title={t("giftCredits.balanceHint", { balance, gift })} onClick={() => openWorkspaceWallet()}>
                                 <BalanceMark aria-hidden />
                                 <span>{t("shell.credits")}</span>
                                 <strong>{balance}</strong>
+                                {gift !== "0" ? <span className="font-medium text-primary">{t("giftCredits.bonus", { amount: gift })}</span> : null}
                             </button>
                         )}
                         {teamsEnabled && teamId ? (

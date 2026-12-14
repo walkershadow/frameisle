@@ -21,6 +21,7 @@ const (
 	TopupSaleStrategyPeriodic  TopupSaleStrategy = "periodic"
 	TopupSaleStrategyInventory TopupSaleStrategy = "inventory"
 	TopupSaleStrategyTimed     TopupSaleStrategy = "timed"
+	TopupSaleStrategyTest      TopupSaleStrategy = "test"
 )
 
 const (
@@ -68,17 +69,19 @@ type TopupProduct struct {
 	SortOrder           int               `json:"sortOrder" gorm:"index"`
 	SaleStrategy        TopupSaleStrategy `json:"saleStrategy" gorm:"size:24;index"`
 	PeriodDays          int               `json:"periodDays,omitempty"`
-	PeriodPurchaseLimit int               `json:"periodPurchaseLimit,omitempty"`
-	StockTotal          int64             `json:"stockTotal,omitempty"`
-	StockRemaining      int64             `json:"stockRemaining,omitempty"`
-	SaleStartAt         *time.Time        `json:"saleStartAt,omitempty"`
-	SaleEndAt           *time.Time        `json:"saleEndAt,omitempty"`
-	SaleStatus          string            `json:"saleStatus,omitempty" gorm:"-"`
-	CanPurchase         bool              `json:"canPurchase" gorm:"-"`
-	CreatedBy           string            `json:"createdBy" gorm:"index;size:36"`
-	UpdatedBy           string            `json:"updatedBy" gorm:"index;size:36"`
-	CreatedAt           time.Time         `json:"createdAt"`
-	UpdatedAt           time.Time         `json:"updatedAt"`
+	// PeriodPurchaseLimit is per period for periodic, lifetime per user for test.
+	PeriodPurchaseLimit int        `json:"periodPurchaseLimit,omitempty"`
+	StockTotal          int64      `json:"stockTotal,omitempty"`
+	StockRemaining      int64      `json:"stockRemaining,omitempty"`
+	SaleStartAt         *time.Time `json:"saleStartAt,omitempty"`
+	SaleEndAt           *time.Time `json:"saleEndAt,omitempty"`
+	SaleStatus          string     `json:"saleStatus,omitempty" gorm:"-"`
+	CanPurchase         bool       `json:"canPurchase" gorm:"-"`
+	PurchaseRemaining   *int64     `json:"purchaseRemaining,omitempty" gorm:"-"`
+	CreatedBy           string     `json:"createdBy" gorm:"index;size:36"`
+	UpdatedBy           string     `json:"updatedBy" gorm:"index;size:36"`
+	CreatedAt           time.Time  `json:"createdAt"`
+	UpdatedAt           time.Time  `json:"updatedAt"`
 }
 
 // PaymentProviderConfig is immutable and versioned. Payment orders pin one

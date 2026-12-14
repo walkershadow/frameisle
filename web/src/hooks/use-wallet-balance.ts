@@ -14,6 +14,7 @@ export type WalletSnapshot = {
     availableMicrocredits: number;
     account: CreditAccount | null;
     policy: WalletSummary["policy"] | null;
+    balance: WalletSummary["balance"] | null;
 };
 
 export function useWalletBalance(userId?: string, enabled = true) {
@@ -26,11 +27,11 @@ export function useWalletBalance(userId?: string, enabled = true) {
         queryFn: async ({ signal }): Promise<WalletSnapshot> => {
             if (workspaceTeamId) {
                 const { myAccount } = await getTeamWallet(workspaceTeamId, signal);
-                return { availableMicrocredits: myAccount.availableMicrocredits, account: null, policy: null };
+                return { availableMicrocredits: myAccount.availableMicrocredits, account: null, policy: null, balance: null };
             }
             const wallet = await getWallet(1, 1);
             if (wallet.account.userId !== activeUserId) throw new Error("积分账户与当前用户不一致");
-            return { availableMicrocredits: totalAvailableMicrocredits(wallet.account), account: wallet.account, policy: wallet.policy };
+            return { availableMicrocredits: totalAvailableMicrocredits(wallet.account), account: wallet.account, policy: wallet.policy, balance: wallet.balance };
         },
         staleTime: WALLET_STALE_TIME_MS,
         refetchOnWindowFocus: false,
@@ -49,9 +50,19 @@ export function useWalletBalance(userId?: string, enabled = true) {
         if (query.error) console.warn("积分余额刷新失败", query.error);
     }, [query.error]);
 
+    useEffect(() => {
+        if (!activeUserId || !query.data?.balance) return;
+        const now = Date.now();
+        const midnight = (Math.floor(now / 86_400_000) + 1) * 86_400_000;
+        const boundary = Math.min(midnight, ...query.data.balance.grants.flatMap((grant) => [Date.parse(grant.starts_at), Date.parse(grant.expires_at)]).filter((time) => time > now));
+        const timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: walletBalanceQueryKey(activeUserId) }), boundary - now + 100);
+        return () => window.clearTimeout(timer);
+    }, [activeUserId, query.data, queryClient]);
+
     return {
         availableMicrocredits: query.data?.availableMicrocredits ?? null,
         account: query.data?.account ?? null,
+        balance: query.data?.balance ?? null,
         policy: query.data?.policy ?? null,
         refreshing: query.isFetching,
         refresh: query.refetch,

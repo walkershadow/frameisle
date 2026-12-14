@@ -809,6 +809,7 @@ docker compose -f docker-compose.deploy.yml up -d backend web
 | 表 | 用途 | 关键边界 |
 | --- | --- | --- |
 | `topup_products` | 保存服务端维护的充值商品、金额，以及积分或存储空间权益 | 客户端只能提交商品 ID；金额和权益由 service 读取，不能由请求覆盖 |
+| `topup_products.sale_strategy = test` | 测试商品按用户累计限购 | 复用 `period_purchase_limit` 保存每用户累计上限（1–100000），`period_days` 固定为 0，不按时间重置。统计该用户该商品所有未确认关闭的订单，包含已入账及结果不确定订单；商品行锁保护检查与建单。不新增物理列 |
 | `payment_provider_configs` | 保存支付插件某个渠道配置的不可变版本 | `provider_id + version` 唯一；密钥只保存加密密文；`plugin_id` / `plugin_version` 记录配置对应的插件版本 |
 | `payment_webhooks` | 独立接收配置，首期仅 Stripe | `provider_id` 主键；`revision` 乐观锁；固定 site/mode/public_base_url；当前及最多一个旧签名密钥均加密保存，旧密钥必须有 UTC 到期时间；key_id 仅用于审计 |
 | `payment_orders` | 保存充值订单、幂等键、渠道交易号、权益快照、实收金额与货币、汇率快照、支付方式和入账状态 | 创建订单时固定 `plugin_id`、`plugin_version`、配置 ID 与配置版本；回调、查单、关单必须使用同一运行时版本，并以 `charge_amount_fen` / `charge_currency` 校验渠道凭据 |

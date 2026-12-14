@@ -26,6 +26,8 @@ const KIND_META: Record<TopupProductKind, { key: string; icon: typeof Coins }> =
 const SALE_TIME_FORMAT: Intl.DateTimeFormatOptions = { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" };
 
 function productAvailability(product: TopupProduct) {
+    if (product.saleStrategy === "test")
+        return translate(product.saleStatus === "limit_reached" ? "giftCredits.testLimitReached" : "giftCredits.testLimit", { limit: product.periodPurchaseLimit, remaining: product.purchaseRemaining ?? product.periodPurchaseLimit });
     if (product.saleStatus === "upcoming") return translate("account.wallet.topup.startsAt", { time: product.saleStartAt ? new Date(product.saleStartAt).toLocaleString(currentLocale(), SALE_TIME_FORMAT) : translate("account.wallet.topup.tbd") });
     if (product.saleStatus === "ended") return translate("account.wallet.topup.ended");
     if (product.saleStatus === "sold_out") return translate("account.wallet.topup.soldOut");

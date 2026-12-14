@@ -24,8 +24,10 @@ import { useAuthEntry } from "@/hooks/use-auth-entry";
 import { useExternalAssetSources } from "@/hooks/use-external-asset-sources";
 import { LEGACY_TEXT_THINKING_CONFIG, isThinkingLevel, resolveThinkingLevel, thinkingLevelsFor, type ThinkingLevel, type ThinkingRequest } from "@/lib/text-thinking";
 import { modelCapabilityConfigFor, videoDurationAllowed, videoDurationOptions } from "@/lib/model-capabilities";
+import { defaultGiftModel, giftCreditModels } from "@/lib/gift-credit-models";
+import { useWalletBalance } from "@/hooks/use-wallet-balance";
 import { preserveImageSettings as normalizeImageValue, mediaSettingIssues } from "@/lib/media-settings";
-import { inferVideoOperation, modelGroupReferenceLimits, resolveCompatibleModel, mergedImageCapabilityConfig, type ModelRequirements } from "@/lib/model-selection";
+import { inferVideoOperation, modelGroupReferenceLimits, modelCompatibilityError, resolveCompatibleModel, mergedImageCapabilityConfig, type ModelRequirements } from "@/lib/model-selection";
 import type { BackendGenerationResult } from "@/services/api/generation-task";
 import type { Skill } from "@/services/api/skills";
 import type { GenerationTask } from "@/services/api/task-center";
@@ -156,9 +158,9 @@ export default function CreatePage() {
     const config = useEffectiveConfig();
     const composerPreferencesHydrated = useCreationPreferencesStore((state) => state.hydrated);
     const rememberMode = useCreationPreferencesStore((state) => state.rememberMode);
+    const rememberTextModel = useCreationPreferencesStore((state) => state.rememberTextModel);
     const rememberImageSettings = useCreationPreferencesStore((state) => state.rememberImageSettings);
     const rememberVideoSettings = useCreationPreferencesStore((state) => state.rememberVideoSettings);
-    const initialComposerPreferences = useCreationPreferencesStore.getState().preferences;
     const promptOptimizerInstallation = usePluginStore((state) => state.installations.find((item) => item.manifest.id === PROMPT_OPTIMIZER_PLUGIN_ID));
     const promptOptimizerEnabled = usePluginStore((state) => state.pluginStates[PROMPT_OPTIMIZER_PLUGIN_ID]?.effectiveEnabled ?? Boolean(state.installations.find((item) => item.manifest.id === PROMPT_OPTIMIZER_PLUGIN_ID)?.enabled));
     const promptOptimizerProvider = useMemo<PromptOptimizerProvider | null>(() => {
@@ -169,6 +171,10 @@ export default function CreatePage() {
     const assets = useAssetStore((state) => state.assets);
     const addAsset = useAssetStore((state) => state.addAsset);
     const userId = useUserStore((state) => state.user?.id || null);
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
+    const { balance: creditBalance } = useWalletBalance(userId || undefined, creditsEnabled && !workspaceTeamId);
+    const savedModels = useCreationPreferencesStore((state) => state.preferences);
+    const [showAllModels, setShowAllModels] = useState(false);
     const userSessionHydrated = useUserStore((state) => state.hydrated);
     // 一次可选张数按账号同时任务数，硬上限仍为 15；每张图仍拆成独立任务提交。
     const imageBatchLimit = Math.min(15, useGenerationBatchLimit());
@@ -188,7 +194,7 @@ export default function CreatePage() {
     const [historySync, setHistorySync] = useState<HistorySyncStatus>({ phase: "local" });
     const inspirationSourcesVisible = useUserStore((state) => state.features.inspirationSourcesVisible);
     const [conversationScope, setConversationScope] = useState<string | null>(() => (initialConversationSnapshot ? activeConversationScope : null));
-    const [mode, setMode] = useState<CreationMode>(() => (workspaceTeamId ? "text" : initialComposerPreferences.mode || defaultCreationMode));
+    const [mode, setMode] = useState<CreationMode>(() => (workspaceTeamId ? "text" : defaultCreationMode));
     const [prompt, setPrompt] = useState("");
     const [attachments, setAttachments] = useState<CreationAttachment[]>([]);
     const promptRef = useRef(prompt);
@@ -251,7 +257,11 @@ export default function CreatePage() {
         () => conversations.filter((conversation) => conversation.id === activeId || conversation.messages.length > 0).sort((left, right) => conversationTimestamp(right.updatedAt) - conversationTimestamp(left.updatedAt)),
         [activeId, conversations],
     );
-    const preferredModel = mode === "text" ? config.textModel : mode === "image" ? config.imageModel : config.videoModel;
+    const giftModels = useMemo(() => giftCreditModels(config, creditBalance, mode), [config, creditBalance, mode]);
+    const noOrdinaryBalance = Boolean(creditBalance && BigInt(creditBalance.ordinary.available) <= BigInt(0));
+    const savedModel = mode === "video" ? savedModels.video?.model : mode === "image" ? savedModels.image?.model : savedModels.text?.model;
+    const explicitModel = savedModel && selectableModelsByCapability(config, mode).includes(savedModel) ? savedModel : undefined;
+    const preferredModel = workspaceTeamId ? config.textModel : defaultGiftModel(config, mode, mode === "video" || noOrdinaryBalance ? giftModels : [], explicitModel);
     const hasPrompt = Boolean(prompt.trim());
     const modelRequirements = useMemo<ModelRequirements>(
         () => ({
@@ -280,14 +290,19 @@ export default function CreatePage() {
         }),
         [attachments, config, preferredModel, count, hasPrompt, imageResolution, imageParameters, mode, quality, ratio, seconds, videoQuality],
     );
-    const selectedModel = resolveCompatibleModel(config, preferredModel, modelRequirements) || preferredModel;
+    const selectedModel = giftModels.includes(preferredModel)
+        ? [preferredModel, ...giftModels].find((model) => !modelCompatibilityError(config, model, modelRequirements)) || preferredModel
+        : resolveCompatibleModel(config, preferredModel, modelRequirements) || preferredModel;
+    const canFilterGiftModels = noOrdinaryBalance && giftModels.length > 0;
+    const filterGiftModels = canFilterGiftModels && !showAllModels && (!explicitModel || giftModels.includes(explicitModel));
+    const giftModelFilter = useCallback((model: string) => giftModels.includes(model) || model === selectedModel, [giftModels, selectedModel]);
     const generationConfig = useMemo(
         () =>
             mode === "video"
                 ? creationVideoConfig(config, selectedModel, { ratio, seconds, videoQuality })
                 : mode === "image"
                   ? { ...config, model: selectedModel, imageModel: selectedModel, size: ratio, quality, imageResolution, imageParameters, count }
-                  : config,
+                  : { ...config, model: selectedModel, textModel: selectedModel },
         [config, mode, ratio, seconds, selectedModel, videoQuality, quality, imageResolution, imageParameters, count],
     );
     const imageProfile = useMemo(() => modelCapabilityConfigFor(config, selectedModel).image!, [config, selectedModel]);
@@ -353,7 +368,7 @@ export default function CreatePage() {
     useEffect(() => {
         if (!composerPreferencesHydrated || composerPreferencesInitialized) return;
         const saved = useCreationPreferencesStore.getState().preferences;
-        const nextMode = workspaceTeamId ? "text" : saved.mode || defaultCreationMode;
+        const nextMode = workspaceTeamId ? "text" : defaultCreationMode;
         setMode(nextMode);
         if (nextMode === "image" && saved.image) {
             if (saved.image.ratio) setRatio(saved.image.ratio);
@@ -1495,7 +1510,12 @@ export default function CreatePage() {
         setPrompt(item.content);
         setAttachments(item.attachments ? [...item.attachments] : []);
         setDraftReferences(item.references ? [...item.references] : []);
-        if (item.model) updateConfig(nextMode === "text" ? "textModel" : nextMode === "image" ? "imageModel" : "videoModel", item.model);
+        if (item.model) {
+            updateConfig(nextMode === "text" ? "textModel" : nextMode === "image" ? "imageModel" : "videoModel", item.model);
+            if (nextMode === "video") rememberVideoSettings({ model: item.model });
+            if (nextMode === "image") rememberImageSettings({ model: item.model });
+            if (nextMode === "text") rememberTextModel(item.model);
+        }
         if (!nextSettings) return;
         setRatio(nextSettings.ratio);
         setSeconds(nextSettings.seconds);
@@ -1647,7 +1667,26 @@ export default function CreatePage() {
         imageProfile,
         videoProfile,
         config: generationConfig,
-        onModelChange: (value: string) => updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : "videoModel", value),
+        onModelChange: (value: string) => {
+            updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : "videoModel", value);
+            if (mode === "video") rememberVideoSettings({ model: value });
+            if (mode === "image") rememberImageSettings({ model: value });
+            if (mode === "text") rememberTextModel(value);
+        },
+        modelFilter: filterGiftModels ? giftModelFilter : undefined,
+        canFilterGiftModels,
+        filterGiftModels,
+        onToggleGiftModels: () => {
+            if (filterGiftModels) setShowAllModels(true);
+            else {
+                setShowAllModels(false);
+                const model = giftModels[0];
+                if (mode === "video") rememberVideoSettings({ model });
+                if (mode === "image") rememberImageSettings({ model });
+                if (mode === "text") rememberTextModel(model);
+                updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : "videoModel", model);
+            }
+        },
         ratio,
         setRatio: setComposerRatio,
         seconds,
