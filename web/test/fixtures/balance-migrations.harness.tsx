@@ -107,13 +107,20 @@ test("disabled new admissions still show exact amounts and allow original transf
     expect(host.textContent).toContain("USD 0.000002 → 0.0002 points");
     const start = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("Start balance"));
     expect(start).toBeUndefined();
-    expect(host.textContent).toContain("Start in the old site's wallet");
+    expect(host.textContent).not.toContain("Start in the old site's wallet");
     const resume = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes("resume this transfer"))!;
     await act(async () => resume.click());
     await settle();
     expect(post.mock.calls[0]?.[0]).toBe("/wallet/migrations/migration/resume");
     expect(refreshed).toBe(1);
 });
+test("enabled migration does not show a banner to users without records", async () => {
+    get.mockResolvedValue({ enabled: true, eligibility, migrations: [] });
+    await render();
+    expect(host.querySelector('section[aria-label="Balance migration"]')).toBeNull();
+    expect(host.textContent).not.toContain("Move your legacy balance");
+});
+
 test("admin must provide a reason and uses the loaded authorization version", async () => {
     get.mockResolvedValue({ enabled: false, eligibility: { ...eligibility, activeMigrationId: "" }, migrations: [] });
     await render(true);

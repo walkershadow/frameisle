@@ -163,12 +163,13 @@ describe("creation library button", () => {
 });
 
 describe("creation homepage default mode", () => {
-    test("opens the empty homepage on image generation instead of video", () => {
+    test("opens the empty personal homepage on video generation", () => {
         const source = readCreateSource();
         expect(source).toContain("import { defaultCreationMode, modeLabels,");
-        expect(source).toContain("initialComposerPreferences.mode || defaultCreationMode");
-        expect(source).toContain("saved.mode || defaultCreationMode");
-        expect(source).not.toContain('mode || "video"');
+        expect(source).toContain('workspaceTeamId ? "text" : defaultCreationMode');
+        expect(source).not.toContain("saved.mode || defaultCreationMode");
+        const types = readFileSync(resolve(import.meta.dir, "../src/pages/create/creation-types.ts"), "utf8");
+        expect(types).toContain('defaultCreationMode: CreationMode = "video"');
     });
 });
 

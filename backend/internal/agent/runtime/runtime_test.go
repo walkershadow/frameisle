@@ -146,6 +146,8 @@ process.exitCode = 1;
 func TestRunDoesNotLeakBackendEnvironment(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://secret")
 	fakeRuntime(t, `
+// Consume the request before exiting, as the real runtime does.
+for await (const chunk of process.stdin) {}
 if (process.env.DATABASE_URL) {
   process.stdout.write(JSON.stringify({ event: "runtime_error", message: "leaked" }) + "\n");
   process.exitCode = 1;
