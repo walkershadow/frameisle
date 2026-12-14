@@ -5,6 +5,12 @@ description: 信封、错误码与 OpenAPI
 
 # HTTP API 合同
 
+## 创作行为漏斗
+
+`POST /api/creation/events` 需要登录和 JSON 请求体（最多 4 KiB），只接受 `id`（UUID）、`attemptId`（提交阶段必填 UUID）、`event`、`capability`、`modelId`、`taskId`、`reason`。账号从会话取得，拒绝额外字段。事件白名单为 `gift_shown`、`trial_selected`、`model_selected`、`generate_clicked`、`submit_accepted`、`submit_failed`；原因仅接受固定分类，不接受错误原文或提示词。任务 ID 必须属于当前账号，受理事件必须带任务 ID。每账号每分钟最多 120 次，事件 ID 幂等；DNT / GPC 开启时不记录。
+
+管理员可通过 `GET /api/admin/users/:id/creation-events` 查看该账号最新 200 条事件，可用 RFC3339Nano `before` 查询更早记录。返回 `events` 数组；时间为服务端接收时间。这些是可能缺失的浏览器上报，受理不代表生成完成，不能作为计费依据。后台用户详情「创作行为」展示最近记录。
+
 ## 画布列表封面摘要
 
 画布分页接口的 `previewNodes` 最多包含 4 个图片／视频节点。节点 `metadata` 保留不超过 512 字节的 `storageKey`，以及各不超过 2048 字节的 `content`、`previewContent` 媒体 URL；URL 只接受无用户名密码的 HTTP(S) 或本站根相对路径。不返回 data URL、blob URL、提示词和节点的其他大字段。URL 素材模板无需转成用户资源即可展示封面，已有画布同样生效，账号归属与分页限制不变。

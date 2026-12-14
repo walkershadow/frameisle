@@ -409,6 +409,7 @@ func migrations() []tableMigration {
 		migrateTable[model.RouteAttempt]("route_attempts"),
 		migrateTable[model.ApiCallLog]("api_call_logs"),
 		migrateTable[model.SiteTrafficEvent]("site_traffic_events"),
+		migrateTable[model.CreationEvent]("creation_events"),
 		migrateTable[model.PromotionLink]("promotion_links"),
 		migrateTable[model.PromotionVisitor]("promotion_visitors"),
 		migrateTable[model.PromotionVisit]("promotion_visits"),

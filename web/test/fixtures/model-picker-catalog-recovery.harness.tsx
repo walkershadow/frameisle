@@ -136,6 +136,14 @@ test("目录刷新失败保留缓存模型的正常选择", async () => {
     expect(reloads).toBe(0);
 });
 
+test("模型详情可返回分类并选择另一大类", async () => {
+    const { changes } = await mount();
+    await click("返回全部模型分类");
+    await click("分组B");
+    await click("线路B");
+    expect(changes).toEqual(["picker-test::image-b"]);
+});
+
 test("目录错误不影响纯个人配置和独立传入的预览目录", async () => {
     useModelCatalogStore.setState({ status: "error" });
     const personal = { ...config, channels: config.channels.map((item) => ({ ...item, scope: "user" as const })) };

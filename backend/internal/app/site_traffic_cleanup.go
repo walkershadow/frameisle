@@ -30,6 +30,9 @@ func (s *Service) CleanupSiteTrafficEvents(ctx context.Context) (int64, error) {
 func (s *Service) startSiteTrafficCleanup(ctx context.Context) {
 	s.runWorkerLoop(func(ctx context.Context) {
 		cleanup := func() {
+			if err := s.repo.WithContext(ctx).DeleteCreationEventsBefore(time.Now().UTC().AddDate(0, 0, -90)); err != nil && ctx.Err() == nil {
+				log.Print("creation event cleanup failed")
+			}
 			deleted, err := s.CleanupSiteTrafficEvents(ctx)
 			if err != nil && ctx.Err() == nil {
 				log.Printf("site traffic cleanup failed: deleted=%d error=%v", deleted, err)

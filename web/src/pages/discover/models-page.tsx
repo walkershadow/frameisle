@@ -15,6 +15,7 @@ export default function ModelsPage() {
     const [capability, setCapability] = useState("all");
     const [search, setSearch] = useState("");
     const [expanded, setExpanded] = useState(false);
+    const [recommendationsExpanded, setRecommendationsExpanded] = useState(false);
     const catalog = useQuery({ queryKey: ["model-marketplace", userId || "guest"], queryFn: userId ? getModelCatalog : getGuestModelCatalog, refetchInterval: 30_000 });
     const groups = catalogGroups(catalog.data?.channels || [], capability, search);
     const recommended = recommendedModels(groups);
@@ -68,8 +69,13 @@ export default function ModelsPage() {
             {recommended.length > 0 && (
                 <section aria-label={zh ? "推荐模型" : "Recommended models"} className="discover-recommendations">
                     <h2>{zh ? "推荐模型" : "Recommended models"}</h2>
-                    <div className="discover-card-grid">
-                        {recommended.map((model) => (
+                    {recommended.length > 2 && (
+                        <button type="button" aria-expanded={recommendationsExpanded} aria-controls="recommended-model-list" onClick={() => setRecommendationsExpanded(!recommendationsExpanded)}>
+                            {recommendationsExpanded ? (zh ? "收起推荐" : "Show fewer") : zh ? `展开全部 ${recommended.length} 个推荐模型` : `Show all ${recommended.length} recommended models`}
+                        </button>
+                    )}
+                    <div className="discover-card-grid" id="recommended-model-list">
+                        {(recommendationsExpanded ? recommended : recommended.slice(0, 2)).map((model) => (
                             <ModelCard key={model.id} model={model} zh={zh} />
                         ))}
                     </div>

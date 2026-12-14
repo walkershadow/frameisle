@@ -777,12 +777,23 @@ html:not(.dark) .creation-home .creation-chat-composer .creation-model-picker.ca
     overflow-x: hidden;
     overflow-y: auto;
 }
+.canvas-model-picker-back {
+    display: none;
+}
 @media (max-width: 720px) {
     .canvas-model-picker-menu:is(.is-brand-list, .is-model-list) {
         width: calc(100vw - 24px);
     }
     .canvas-model-picker-two-pane {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    .canvas-model-picker-back {
+        display: block;
+        padding: 10px;
+        text-align: start;
+        color: var(--foreground);
+        border-bottom: 1px solid var(--border);
     }
     .canvas-model-picker-menu.is-model-list .canvas-model-picker-brand-rail {
         display: none;

@@ -290,6 +290,17 @@ export function ModelPicker({
                     </div>
                 ) : (
                     <div className="canvas-model-picker-two-pane">
+                        <button
+                            type="button"
+                            data-model-picker-item
+                            className="canvas-model-picker-back"
+                            onClick={() => {
+                                setActiveGroupKey(null);
+                                focusMenuOption();
+                            }}
+                        >
+                            {translateStudio("giftCredits.backToFamilies")}
+                        </button>
                         <div className="canvas-model-picker-brand-rail" aria-label={translateStudio("studioCopy.sbb6f60cf2eed")}>
                             {optionGroups.map((group) => {
                                 return (

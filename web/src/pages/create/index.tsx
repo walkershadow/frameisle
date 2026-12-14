@@ -26,6 +26,11 @@ import { LEGACY_TEXT_THINKING_CONFIG, isThinkingLevel, resolveThinkingLevel, thi
 import { modelCapabilityConfigFor, videoDurationAllowed, videoDurationOptions } from "@/lib/model-capabilities";
 import { defaultGiftModel, giftCreditModels } from "@/lib/gift-credit-models";
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
+import { CreationGiftTrial } from "./creation-gift-trial";
+import { trackCreationEvent } from "@/services/creation-events";
+import { createClientUUID } from "@/lib/client-id";
+import { creationEventFailureReason } from "@/lib/creation-event-reason";
+import type { CreationEvent } from "@/services/api/creation-events";
 import { preserveImageSettings as normalizeImageValue, mediaSettingIssues } from "@/lib/media-settings";
 import { inferVideoOperation, modelGroupReferenceLimits, modelCompatibilityError, resolveCompatibleModel, mergedImageCapabilityConfig, type ModelRequirements } from "@/lib/model-selection";
 import type { BackendGenerationResult } from "@/services/api/generation-task";
@@ -1026,11 +1031,15 @@ export default function CreatePage() {
     );
 
     const submit = async (retryContext?: CreationRetryContext, retryLockKey?: string) => {
+        const attemptId = createClientUUID();
+        trackCreationEvent(config, selectedModel, { event: "generate_clicked", capability: mode, attemptId });
+        const reportFailure = (reason: NonNullable<CreationEvent["reason"]>) => trackCreationEvent(config, selectedModel, { event: "submit_failed", capability: mode, attemptId, reason });
         const releaseRetryLock = () => {
             if (retryLockKey) retryPreparingRef.current.delete(retryLockKey);
         };
         const submitToken = submitGateRef.current.tryAcquire();
         if (!submitToken) {
+            reportFailure("busy");
             // 以前这里是静默返回：上一条还在生成时点发送毫无反应，只能靠猜。
             releaseRetryLock();
             toast.warning(t("create.page.submitInProgress"));
@@ -1039,6 +1048,7 @@ export default function CreatePage() {
         const releaseSubmitGate = () => submitGateRef.current.release(submitToken);
         const text = prompt.trim();
         if (!text || busy || referenceReplacementBusy || referenceDropLock.current || !activeConversation) {
+            reportFailure("not_ready");
             releaseRetryLock();
             releaseSubmitGate();
             return;
@@ -1051,6 +1061,7 @@ export default function CreatePage() {
             return;
         }
         if (!selectedModel) {
+            reportFailure("no_model");
             toast.warning(t("create.page.configureModel", { mode: modeLabels[mode] }));
             releaseRetryLock();
             releaseSubmitGate();
@@ -1060,12 +1071,14 @@ export default function CreatePage() {
             .map((item) => item.message)
             .join("；");
         if (settingsError) {
+            reportFailure("invalid_settings");
             toast.error(settingsError);
             releaseRetryLock();
             releaseSubmitGate();
             return;
         }
         if (mode === "video" && videoProfile.durationSupported !== false && !videoDurationAllowed(videoProfile, Number(generationConfig.videoSeconds))) {
+            reportFailure("invalid_settings");
             toast.error(t("create.page.durationUnsupported"));
             releaseRetryLock();
             releaseSubmitGate();
@@ -1073,6 +1086,7 @@ export default function CreatePage() {
         }
         const reconciledAttachments = mode === "video" && videoReferenceLimits ? reconcileCreationAttachmentLimits(attachments, mentionReferences, videoReferenceLimits) : reconcileCreationAttachmentLimit(attachments, mentionReferences, maxReferences);
         if (reconciledAttachments.attachments !== attachments) {
+            reportFailure("references_adjusting");
             toast.warning(t("create.page.referencesAdjusting"));
             releaseRetryLock();
             releaseSubmitGate();
@@ -1095,6 +1109,7 @@ export default function CreatePage() {
             runtime = await loadCreationRuntime();
         } catch (error) {
             toast.error(error instanceof Error ? error.message : t("create.page.runtimeLoadFailed"));
+            reportFailure("runtime_load");
             releaseRetryLock();
             releaseSubmitGate();
             return;
@@ -1109,6 +1124,7 @@ export default function CreatePage() {
             });
         } catch (error) {
             toast.error(error instanceof Error ? error.message : t("create.page.skillContextFailed"));
+            reportFailure("skill_context");
             releaseRetryLock();
             releaseSubmitGate();
             return;
@@ -1124,6 +1140,7 @@ export default function CreatePage() {
         const boundTaskIdsByBatchIndex = new Map<number, string>();
         const boundTasks = new Map<string, GenerationTask>();
         const bindTask = (task: GenerationTask) => {
+            if (!boundTaskIds.size) trackCreationEvent(config, selectedModel, { event: "submit_accepted", capability: mode, attemptId, taskId: task.id });
             if (typeof task.clientContext?.batchIndex === "number") boundTaskIdsByBatchIndex.set(task.clientContext.batchIndex, task.id);
             boundTaskIds.add(task.id);
             activeGenerationTaskIdsRef.current.add(task.id);
@@ -1318,6 +1335,7 @@ export default function CreatePage() {
             updateOriginAssistant((item) => ({ ...item, status: "done" }));
         } catch (error) {
             if (runtime.isGenerationTaskCancelled(error, requestLifecycle.signal)) {
+                if (!boundTaskIds.size) reportFailure("cancelled");
                 updateOriginAssistant((item) => ({ ...item, status: "cancelled", content: t("create.status.stopped") }));
                 return;
             }
@@ -1330,6 +1348,7 @@ export default function CreatePage() {
                 return;
             }
             const message = generationErrorMessage(error);
+            if (!boundTaskIds.size) reportFailure(creationEventFailureReason(error));
             const failedTask = runtime.isGenerationTaskTerminalError(error) ? error.task : undefined;
             updateOriginAssistant((item) => ({
                 ...item,
@@ -1668,6 +1687,7 @@ export default function CreatePage() {
         videoProfile,
         config: generationConfig,
         onModelChange: (value: string) => {
+            trackCreationEvent(config, value, { event: "model_selected", capability: mode });
             updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : "videoModel", value);
             if (mode === "video") rememberVideoSettings({ model: value });
             if (mode === "image") rememberImageSettings({ model: value });
@@ -1792,6 +1812,21 @@ export default function CreatePage() {
                                     </button>
                                 </header>
                                 <div className={cn("creation-composer-stage is-home-mode", agentMode && "is-agent-mode")}>
+                                    {!workspaceTeamId && userId && creditBalance && !attachments.length && !prompt.trim() && (
+                                        <CreationGiftTrial
+                                            key={userId}
+                                            config={config}
+                                            balance={creditBalance}
+                                            onSelect={(trial, example) => {
+                                                rememberVideoSettings({ model: trial.model, ratio: trial.ratio, seconds: trial.seconds, videoQuality: trial.videoQuality });
+                                                updateConfig("videoModel", trial.model);
+                                                setRatio(trial.ratio);
+                                                setSeconds(trial.seconds);
+                                                setVideoQuality(trial.videoQuality);
+                                                startPrompt("video", example);
+                                            }}
+                                        />
+                                    )}
                                     <CreationModeCard
                                         mode={mode}
                                         agentActive={agentMode}

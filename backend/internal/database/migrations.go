@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 119
+const CurrentSchemaVersion int64 = 120
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -433,6 +433,7 @@ var schemaMigrations = []migration{
 		}
 		return tx.Migrator().AddColumn(&model.BillingOrder{}, "ReferenceVideoBillingMode")
 	}},
+	{version: 120, name: "creation_funnel_events", checksum: "sha256:creation-funnel-events-v120", apply: func(tx *gorm.DB) error { return tx.AutoMigrate(&model.CreationEvent{}) }},
 }
 
 func migrateRedeemBatchLimitsAndCapabilityPools(tx *gorm.DB) error {

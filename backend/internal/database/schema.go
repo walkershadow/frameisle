@@ -69,6 +69,7 @@ func Models() []any {
 		&model.RouteAttempt{},
 		&model.ApiCallLog{},
 		&model.SiteTrafficEvent{},
+		&model.CreationEvent{},
 		&model.PromotionLink{},
 		&model.PromotionVisit{},
 		&model.PromotionVisitor{},

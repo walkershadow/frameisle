@@ -1,5 +1,12 @@
 export const giftCreditMessages = {
     "zh-CN": {
+        backToFamilies: "← 返回全部模型分类",
+        trialTitle: "你有 {{amount}} 赠送积分，可以先试试视频创作",
+        trialHint: "选择示例会填入提示词和视频参数，点击生成后才会使用积分。实际消耗以提交时的报价为准。",
+        trialAction: "试用视频示例 · {{amount}} 积分",
+        trialChecking: "正在寻找赠送积分可覆盖的视频示例…",
+        trialUnavailable: "当前未找到赠送积分足够覆盖的示例，请查看模型和报价。",
+        trialPrompt: "清晨的海边，一只白色海鸥掠过平静的海面，金色阳光映在水面上，镜头缓慢向前推进，写实电影风格。",
         testLimit: "测试 / For test · 每人限购 {{limit}} 次，剩余 {{remaining}} 次",
         testLimitReached: "测试 / For test · 已达限购次数",
         bonus: "赠送 {{amount}}",
@@ -10,6 +17,13 @@ export const giftCreditMessages = {
         filterHint: "默认展示赠送额度支持的模型，可切换查看全部模型。",
     },
     "en-US": {
+        backToFamilies: "← Back to all model families",
+        trialTitle: "You have {{amount}} gift credits. Try creating a video",
+        trialHint: "Choose an example to fill in a prompt and video settings. Credits are used only when you generate. The final quote applies.",
+        trialAction: "Try a video example · {{amount}} credits",
+        trialChecking: "Finding a video example covered by your gift credits…",
+        trialUnavailable: "No covered example is available right now. Check the models and their quotes.",
+        trialPrompt: "At sunrise, a white seagull glides over a calm sea. Golden sunlight reflects on the water as the camera slowly moves forward. Realistic cinematic style.",
         testLimit: "For test · {{limit}} per user, {{remaining}} remaining",
         testLimitReached: "For test · Purchase limit reached",
         bonus: "Gift {{amount}}",

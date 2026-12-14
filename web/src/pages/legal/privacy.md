@@ -18,6 +18,8 @@ To understand which promotion channels bring users to FrameIsle, we use a first-
 
 ## How information is used and shared
 
+For signed-in users, we record first-party creation funnel events (gift hint shown, example or model selected, generate clicked, submission accepted or failed), linked to the account and a per-attempt identifier. These records contain model/task identifiers and fixed error categories, not prompts, uploaded content, full URLs or payment credentials. They are available only to administrators for diagnosing onboarding and submission problems, retained for 90 days, and respect browser Do Not Track and Global Privacy Control signals. Browser reports can be incomplete and are not authoritative payment or generation records.
+
 We use this information to authenticate accounts, provide generation and storage services, process payments, maintain balances, provide support, investigate failures or abuse, and meet applicable legal obligations.
 
 Generation requires sending relevant prompts, reference materials and task parameters to the model service providers used for the selected model. Our configured gateway routes these requests to upstream providers. Stored media may be processed by Qiniu cloud storage and its delivery infrastructure. Stripe processes hosted checkout payments; payment credentials entered into Stripe's checkout are handled by Stripe rather than collected through a FrameIsle card-entry form. Google provides identity authentication. These providers also process information under their applicable policies and service arrangements.

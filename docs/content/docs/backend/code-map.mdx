@@ -5,6 +5,10 @@ description: 从产品功能快速定位主要代码入口
 
 # 代码功能地图
 
+## 首次视频试用与创作行为
+
+`pages/create/creation-gift-trial.tsx` 读取实际赠送额度和服务端视频报价，提供只填草稿的示例入口。`services/creation-events.ts` 串行上报白名单事件；`handler/creation_event.go` 校验登录、格式与频率，`app/creation_event.go` 负责身份、事件与任务归属，`repository/creation_event.go` 负责幂等写入、查询和保留期清理。管理员入口为用户详情的 `admin-user-creation-events.tsx`。移动端模型分类返回入口在 `components/model-picker.tsx`，推荐折叠在 `pages/discover/models-page.tsx`。
+
 ## 从历史任务继续编辑
 
 `app/task_editable.go` 负责只读、非敏感编辑输入投影；`web/src/lib/canvas/task-edit-draft.ts` 负责当前模型匹配、参数恢复和参考节点创建；任务详情页提供新画布入口。状态及计费文案在 `generation-task-display.ts`、`generation-task-billing.ts` 与 library 语言资源。素材推荐审核入口为 `/admin/official-asset-recommendations`。

@@ -5,6 +5,12 @@ description: 影策后端核心持久化表与状态边界
 
 # 后端数据库
 
+## 创作行为事件（Schema v120）
+
+新增 `creation_events`，保存 `id`、`user_id`、`attempt_id`、`event`、`capability`、`model_id`、`task_id`、`reason`、`created_at`。`id` 为幂等主键，用户与时间为组合索引，尝试 ID 和时间另建索引。账号由服务端会话确定，模型及任务仅存标识、失败仅存白名单原因；不存提示词、素材、IP、URL、Cookie 或支付凭证。
+
+事件保留 90 天，由既有统计清理任务定期删除。v120 只新增表，不改写历史账务或任务。浏览器上报不等于真实任务终态，不用于账务和权限判断。SQLite → PostgreSQL 迁移工具同步包含本表。
+
 ## 密码注册与 Google 身份状态
 
 `system_settings` 的 `registration` JSON 增加可选 `passwordRegistrationEnabled`；未保存时沿用原行为（允许），显式 false 仅关闭邮箱 / 用户名密码注册。注册总开关仍控制新账号，Google / 微信渠道开关独立控制对应入口。局部 PATCH 不清除子开关，无新增表或迁移编号。
