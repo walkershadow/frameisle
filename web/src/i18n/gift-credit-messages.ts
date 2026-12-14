@@ -1,5 +1,7 @@
 export const giftCreditMessages = {
     "zh-CN": {
+        manualGrant: "定向赠送",
+        dailyGrant: "每日赠送",
         backToFamilies: "← 返回全部模型分类",
         trialTitle: "你有 {{amount}} 赠送积分，可以先试试视频创作",
         trialHint: "选择示例会填入提示词和视频参数，点击生成后才会使用积分。实际消耗以提交时的报价为准。",
@@ -17,6 +19,8 @@ export const giftCreditMessages = {
         filterHint: "默认展示赠送额度支持的模型，可切换查看全部模型。",
     },
     "en-US": {
+        manualGrant: "Personal gift",
+        dailyGrant: "Daily gift",
         backToFamilies: "← Back to all model families",
         trialTitle: "You have {{amount}} gift credits. Try creating a video",
         trialHint: "Choose an example to fill in a prompt and video settings. Credits are used only when you generate. The final quote applies.",

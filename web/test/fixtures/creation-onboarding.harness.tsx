@@ -124,6 +124,15 @@ test("insufficient and expired gifts never advertise a free example", async () =
     const second = await mount(<CreationGiftTrial config={config} balance={expired} onSelect={() => {}} />);
     expect(second.querySelector("aside")).toBeNull();
 });
+test("manual gifts only advertise examples for their exact model scope", async () => {
+    apiClient.defaults.adapter = async (req) => ({ config: req, status: 200, statusText: "OK", headers: {}, data: { code: 0, data: { quote: { amountMicrocredits: 50000000 } } } });
+    const manual = { ...balance, grants: balance.grants.map((grant) => ({ ...grant, kind: "manual", scope: { capabilities: [], modelIds: ["MODEL_1"] } })) };
+    const host = await mount(<CreationGiftTrial config={config} balance={manual} onSelect={() => {}} />);
+    expect(host.querySelector("button")).not.toBeNull();
+    const imageOnly = { ...manual, grants: manual.grants.map((grant) => ({ ...grant, scope: { capabilities: [], modelIds: ["IMAGE_ONLY"] } })) };
+    const second = await mount(<CreationGiftTrial config={config} balance={imageOnly} onSelect={() => {}} />);
+    expect(second.querySelector("aside")).toBeNull();
+});
 test("recommendations start with two cards and expand/collapse", async () => {
     useLocaleStore.setState({ locale: "en-US" });
     apiClient.defaults.adapter = async (req) => ({

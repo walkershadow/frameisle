@@ -47,7 +47,7 @@ type DailyGrantPolicy struct {
 
 type CreditGrant struct {
 	ID                    string    `json:"id" gorm:"primaryKey;size:36"`
-	UserID                string    `json:"userId" gorm:"not null;size:36;uniqueIndex:idx_credit_grant_day,priority:1"`
+	UserID                string    `json:"userId" gorm:"not null;size:36;uniqueIndex:idx_credit_grant_day,priority:1,where:kind = 'daily'"`
 	Kind                  string    `json:"kind" gorm:"not null;size:32;uniqueIndex:idx_credit_grant_day,priority:2"`
 	BusinessDay           string    `json:"businessDay" gorm:"not null;size:10;uniqueIndex:idx_credit_grant_day,priority:3"`
 	PolicyID              string    `json:"policyId" gorm:"not null;size:36"`
@@ -55,6 +55,8 @@ type CreditGrant struct {
 	PeriodStart           time.Time `json:"periodStart" gorm:"not null"`
 	PeriodEnd             time.Time `json:"periodEnd" gorm:"not null;index;check:chk_credit_grant_period,period_end > period_start"`
 	ScopeSnapshot         string    `json:"-" gorm:"type:text;not null"`
+	CreatedBy             string    `json:"createdBy,omitempty" gorm:"size:36"`
+	Note                  string    `json:"note,omitempty" gorm:"size:300"`
 	GrantedMicrocredits   int64     `json:"grantedMicrocredits" gorm:"not null;check:chk_grant_total,granted_microcredits >= 0 AND granted_microcredits = available_microcredits + reserved_microcredits + consumed_microcredits + expired_microcredits"`
 	AvailableMicrocredits int64     `json:"availableMicrocredits" gorm:"not null;check:chk_grant_available,available_microcredits >= 0"`
 	ReservedMicrocredits  int64     `json:"reservedMicrocredits" gorm:"not null;check:chk_grant_reserved,reserved_microcredits >= 0"`

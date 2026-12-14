@@ -5,6 +5,12 @@ description: 影策后端核心持久化表与状态边界
 
 # 后端数据库
 
+## 定向受限积分赠送（Schema v121）
+
+`credit_grants.kind` 新增 `manual`，沿用原金额守恒、范围快照及到期扣减规则。新增 `created_by`（管理员 ID）和 `note`（最多 300 字）字段；定向赠送使用请求 UUID 作为主键实现幂等，固定 `policy_id=manual`、`policy_version=0`，不依赖每日策略。
+
+v121 将 `idx_credit_grant_day` 改为仅适用于 `kind='daily'` 的 `(user_id,kind,business_day)` 部分唯一索引。每日额度仍每天一次，手工赠送允许同日多笔。升级不改写既有额度金额；发放与管理员审计在个人资金账户锁下同事务写入，失败整体回滚。普通余额不变，消费仍按适用范围匹配并优先使用较早到期额度。
+
 ## 创作行为事件（Schema v120）
 
 新增 `creation_events`，保存 `id`、`user_id`、`attempt_id`、`event`、`capability`、`model_id`、`task_id`、`reason`、`created_at`。`id` 为幂等主键，用户与时间为组合索引，尝试 ID 和时间另建索引。账号由服务端会话确定，模型及任务仅存标识、失败仅存白名单原因；不存提示词、素材、IP、URL、Cookie 或支付凭证。

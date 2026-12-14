@@ -22,8 +22,8 @@ export function CreationGiftTrial({ config, balance, onSelect }: { config: AiCon
     const amount = balance.grants
         .filter(
             (grant) =>
-                grant.kind === "daily" &&
                 (!grant.scope.capabilities.length || grant.scope.capabilities.includes("video")) &&
+                models.some((model) => !grant.scope.modelIds.length || grant.scope.modelIds.includes(resolveModelChannel(config, model).modelCosts?.find((cost) => cost.model === modelOptionName(model))?.channelModelId || "")) &&
                 (grant.scope.capabilities.length || grant.scope.modelIds.length) &&
                 Date.parse(grant.starts_at) <= Date.now() &&
                 Date.parse(grant.expires_at) > Date.now(),

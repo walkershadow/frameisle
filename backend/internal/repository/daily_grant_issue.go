@@ -41,5 +41,5 @@ func issueDailyGrant(tx *gorm.DB, userID string, now time.Time) error {
 	}
 	day := now.UTC().Truncate(24 * time.Hour)
 	grant := model.CreditGrant{ID: uuid.NewString(), UserID: userID, Kind: "daily", BusinessDay: day.Format("2006-01-02"), PolicyID: policy.ID, PolicyVersion: policy.Version, PeriodStart: day, PeriodEnd: day.Add(24 * time.Hour), ScopeSnapshot: string(scope), GrantedMicrocredits: policy.AmountMicrocredits, AvailableMicrocredits: policy.AmountMicrocredits}
-	return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}, {Name: "kind"}, {Name: "business_day"}}, DoNothing: true}).Create(&grant).Error
+	return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}, {Name: "kind"}, {Name: "business_day"}}, TargetWhere: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "kind = 'daily'"}}}, DoNothing: true}).Create(&grant).Error
 }
