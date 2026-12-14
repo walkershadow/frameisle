@@ -1032,8 +1032,9 @@ export default function CreatePage() {
 
     const submit = async (retryContext?: CreationRetryContext, retryLockKey?: string) => {
         const attemptId = createClientUUID();
+        const attemptUserId = useUserStore.getState().user?.id;
         trackCreationEvent(config, selectedModel, { event: "generate_clicked", capability: mode, attemptId });
-        const reportFailure = (reason: NonNullable<CreationEvent["reason"]>) => trackCreationEvent(config, selectedModel, { event: "submit_failed", capability: mode, attemptId, reason });
+        const reportFailure = (reason: NonNullable<CreationEvent["reason"]>) => trackCreationEvent(config, selectedModel, { event: "submit_failed", capability: mode, attemptId, reason }, attemptUserId);
         const releaseRetryLock = () => {
             if (retryLockKey) retryPreparingRef.current.delete(retryLockKey);
         };
@@ -1140,7 +1141,7 @@ export default function CreatePage() {
         const boundTaskIdsByBatchIndex = new Map<number, string>();
         const boundTasks = new Map<string, GenerationTask>();
         const bindTask = (task: GenerationTask) => {
-            if (!boundTaskIds.size) trackCreationEvent(config, selectedModel, { event: "submit_accepted", capability: mode, attemptId, taskId: task.id });
+            if (!boundTaskIds.size) trackCreationEvent(config, selectedModel, { event: "submit_accepted", capability: mode, attemptId, taskId: task.id }, attemptUserId);
             if (typeof task.clientContext?.batchIndex === "number") boundTaskIdsByBatchIndex.set(task.clientContext.batchIndex, task.id);
             boundTaskIds.add(task.id);
             activeGenerationTaskIdsRef.current.add(task.id);

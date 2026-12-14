@@ -160,6 +160,7 @@ test("funnel events contain only safe fields and do not cross accounts", async (
     expect(Object.keys(sent[0]).sort()).toEqual(["capability", "event", "id", "modelId"]);
     trackCreationEvent(config, model, { event: "model_selected", capability: "video" });
     useUserStore.setState({ user: { ...user, id: "user-b" } });
+    trackCreationEvent(config, model, { event: "submit_failed", capability: "video", attemptId: "original-attempt", reason: "request_failed" }, "user-a");
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(sent.length).toBe(1);
     Object.defineProperty(navigator, "globalPrivacyControl", { configurable: true, value: true });

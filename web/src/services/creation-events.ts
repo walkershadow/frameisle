@@ -5,10 +5,10 @@ import { modelOptionName, resolveModelChannel, type AiConfig } from "@/stores/us
 
 let pending = Promise.resolve();
 let queued = 0;
-export function trackCreationEvent(config: AiConfig, model: string, event: Omit<CreationEvent, "id" | "modelId">) {
+export function trackCreationEvent(config: AiConfig, model: string, event: Omit<CreationEvent, "id" | "modelId">, expectedUserId?: string) {
     const userId = useUserStore.getState().user?.id;
     const privacy = navigator as Navigator & { globalPrivacyControl?: boolean };
-    if (!userId || privacy.doNotTrack === "1" || privacy.doNotTrack === "yes" || privacy.globalPrivacyControl || queued >= 100) return;
+    if (!userId || (expectedUserId !== undefined && userId !== expectedUserId) || privacy.doNotTrack === "1" || privacy.doNotTrack === "yes" || privacy.globalPrivacyControl || queued >= 100) return;
     const channel = resolveModelChannel(config, model);
     const modelId = channel.scope === "system" ? channel.modelCosts?.find((cost) => cost.model === modelOptionName(model))?.channelModelId : undefined;
     const payload: CreationEvent = { ...event, id: createClientUUID(), modelId };
