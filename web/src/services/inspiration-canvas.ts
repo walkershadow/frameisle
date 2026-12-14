@@ -19,7 +19,9 @@ export async function createInspirationCanvas(templateId: string) {
     const template = instantiateCanvasTemplate(templateId, { image: select("gpt-image-2.6-count-fd-1"), video: select("wb-seedance-2-fast") });
     for (const node of template.nodes) {
         if (node.type === "image" || node.type === "video") {
-            node.metadata = { ...node.metadata, content: new URL(`/inspirations/canvas/${templateId}.${node.type === "image" ? "jpg" : "mp4"}`, window.location.origin).href, status: "success" };
+            const content = node.metadata?.content;
+            if (typeof content !== "string" || !content.startsWith("/inspirations/canvas/")) throw new Error("模板样例地址无效");
+            node.metadata = { ...node.metadata, content: new URL(content, window.location.origin).href };
         }
     }
     const created = await createCanvasProjectWithRemoteSync(template.title, undefined, { nodes: template.nodes, connections: template.connections });

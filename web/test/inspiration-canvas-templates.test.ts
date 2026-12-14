@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { buildInspirationIndex } from "../build/inspiration-index";
 import { canvasTemplateCards, instantiateCanvasTemplate, inspirationKind } from "../src/lib/inspirations/canvas-templates";
-import { validateGenerationSpec } from "../src/lib/canvas/generation-contract";
+import { readNodeGenerationSpec, validateGenerationSpec } from "../src/lib/canvas/generation-contract";
+import { encodeChannelModel } from "../src/stores/config-model-options";
 
 describe("inspiration canvas templates", () => {
     test("each use produces independent nodes and references the new image", () => {
@@ -11,13 +12,37 @@ describe("inspiration canvas templates", () => {
             const a = instantiateCanvasTemplate(card.canvasTemplateId!, { image: "image-model", video: "video-model" });
             const b = instantiateCanvasTemplate(card.canvasTemplateId!, { image: "image-model", video: "video-model" });
             expect(a.nodes.every((node) => !b.nodes.some((other) => other.id === node.id))).toBe(true);
-            const image = a.nodes.find((node) => node.type === "image")!;
-            const video = a.nodes.find((node) => node.type === "video")!;
-            const spec = validateGenerationSpec(video.metadata?.generationSpec);
-            expect(spec.referenceBindings[0].nodeId).toBe(image.id);
-            expect(spec.options.durationSeconds).toBe(10);
-            expect(a.connections[0].fromNodeId).toBe(image.id);
-            expect(a.connections[0].toNodeId).toBe(video.id);
+            const images = a.nodes.filter((node) => node.type === "image");
+            const videos = a.nodes.filter((node) => node.type === "video");
+            expect(images).toHaveLength(9);
+            expect(videos).toHaveLength(2);
+            const [hero, ...others] = images;
+            for (const view of others.slice(0, 6)) {
+                const spec = validateGenerationSpec(view.metadata?.generationSpec);
+                expect(spec.referenceBindings.map((ref) => ref.nodeId)).toEqual([hero.id]);
+                expect(spec.options.imageResolution).toBe("1k");
+            }
+            for (const scene of images.slice(7)) {
+                const spec = validateGenerationSpec(scene.metadata?.generationSpec);
+                expect(spec.referenceBindings).toHaveLength(3);
+                expect(spec.referenceBindings[0].nodeId).toBe(hero.id);
+            }
+            videos.forEach((video, index) => {
+                const spec = validateGenerationSpec(video.metadata?.generationSpec);
+                expect(spec.referenceBindings[0].nodeId).toBe(images[7 + index].id);
+                expect(spec.referenceBindings[0].role).toBe("first-frame");
+                expect(spec.options.durationSeconds).toBe(10);
+            });
+            for (const node of [...images, ...videos]) {
+                const spec = validateGenerationSpec(node.metadata?.generationSpec);
+                for (const ref of spec.referenceBindings) {
+                    expect(a.connections.some((edge) => edge.fromNodeId === ref.nodeId && edge.toNodeId === node.id)).toBe(true);
+                    expect(a.nodes.some((source) => source.id === ref.nodeId)).toBe(true);
+                }
+                expect(node.metadata?.content).toMatch(/^\/inspirations\/canvas\//);
+            }
+            expect(new Set(others.slice(0, 6).map((node) => node.metadata?.content)).size).toBe(6);
+            expect(new Set(videos.map((node) => node.metadata?.content)).size).toBe(2);
             expect(a.nodes.every((node) => !node.metadata?.taskId && node.metadata?.status !== "loading")).toBe(true);
         }
         expect(() => instantiateCanvasTemplate("untrusted", { image: "a", video: "b" })).toThrow();
@@ -41,6 +66,20 @@ describe("inspiration canvas templates", () => {
             expect(detail.id).toBe(card.id);
             expect(detail.prompt.length).toBeGreaterThan(0);
             expect(detail.english.prompt.length).toBeGreaterThan(0);
+        }
+    });
+    test("every public sample exists and generation resolves the designated model", () => {
+        const modelKeys = { image: "gpt-image-2.6-count-fd-1", video: "wb-seedance-2-fast" };
+        for (const card of canvasTemplateCards) {
+            const canvas = instantiateCanvasTemplate(card.canvasTemplateId!, {
+                image: encodeChannelModel("CHANNEL_000001", modelKeys.image),
+                video: encodeChannelModel("CHANNEL_000001", modelKeys.video),
+            });
+            for (const node of canvas.nodes) {
+                if (node.type !== "image" && node.type !== "video") continue;
+                expect(existsSync(new URL(`../public${node.metadata?.content}`, import.meta.url))).toBe(true);
+                expect(readNodeGenerationSpec(node)?.modelSelection).toEqual({ kind: "channel", channelId: "CHANNEL_000001", modelKey: modelKeys[node.type] });
+            }
         }
     });
 });
