@@ -13,8 +13,12 @@ func TestRedeemModelGrantAtomicScopeAndExpiry(t *testing.T) {
 	if err := db.AutoMigrate(&model.RedeemBatch{}, &model.RedeemCode{}); err != nil {
 		t.Fatal(err)
 	}
-	db.Delete(&model.CreditGrant{}, "id = ?", "g")
-	db.Model(&model.CreditAccount{}).Where("user_id = ?", "u").Update("available_microcredits", 0)
+	if err := db.Delete(&model.CreditGrant{}, "id = ?", "g").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&model.CreditAccount{}).Where("user_id = ?", "u").Update("available_microcredits", 0).Error; err != nil {
+		t.Fatal(err)
+	}
 	batch := model.RedeemBatch{ID: "batch", AllowedCapability: model.RedeemCapabilityModels, AllowedModelIDs: []string{"cm"}, GrantValidityDays: 30, OnePerUser: true, CreatedBy: "admin"}
 	codes := []model.RedeemCode{{ID: "code1", BatchID: batch.ID, CodeHash: "hash1", Status: model.RedeemCodeUnused, AmountMicrocredits: 600}, {ID: "code2", BatchID: batch.ID, CodeHash: "hash2", Status: model.RedeemCodeUnused, AmountMicrocredits: 600}}
 	if err := repo.CreateRedeemBatch(&batch, codes); err != nil {
@@ -46,7 +50,9 @@ func TestRedeemModelGrantAtomicScopeAndExpiry(t *testing.T) {
 	if err := repo.ReserveBillingOrder(fundingOrder("right-redeem", 200)); err != nil {
 		t.Fatal(err)
 	}
-	db.Model(&model.CreditGrant{}).Where("id = ?", grant.ID).Update("period_end", time.Now().Add(-time.Hour))
+	if err := db.Model(&model.CreditGrant{}).Where("id = ?", grant.ID).Updates(map[string]any{"period_start": time.Now().Add(-31 * 24 * time.Hour), "period_end": time.Now().Add(-24 * time.Hour)}).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := repo.ReserveBillingOrder(fundingOrder("expired-redeem", 100)); err == nil {
 		t.Fatal("expired grant spent")
 	}
@@ -59,12 +65,16 @@ func TestRedeemModelGrantAtomicScopeAndExpiry(t *testing.T) {
 		t.Fatal("invalid scope accepted")
 	}
 	var code model.RedeemCode
-	db.First(&code, "id = ?", "bad-code")
+	if err := db.First(&code, "id = ?", "bad-code").Error; err != nil {
+		t.Fatal(err)
+	}
 	if code.Status != model.RedeemCodeUnused {
 		t.Fatal("failed grant consumed code")
 	}
 	var count int64
-	db.Model(&model.CreditLedgerEntry{}).Where("redeem_code_id = ?", "bad-code").Count(&count)
+	if err := db.Model(&model.CreditLedgerEntry{}).Where("redeem_code_id = ?", "bad-code").Count(&count).Error; err != nil {
+		t.Fatal(err)
+	}
 	if count != 0 {
 		t.Fatal("failed grant retained ledger")
 	}
@@ -109,7 +119,9 @@ func TestRedeemModelGrantPostgresConcurrentCode(t *testing.T) {
 		t.Fatalf("successes %d", successes)
 	}
 	var count int64
-	db.Model(&model.CreditGrant{}).Count(&count)
+	if err := db.Model(&model.CreditGrant{}).Count(&count).Error; err != nil {
+		t.Fatal(err)
+	}
 	if count != 1 {
 		t.Fatalf("grants %d", count)
 	}
