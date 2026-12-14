@@ -2,6 +2,7 @@ package canvas
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 	"time"
 	"yingce/backend/internal/kernel"
@@ -104,6 +105,13 @@ func (s *Service) UserCanvasProjectsPage(userID string, page int, pageSize int, 
 				if key, ok := original["storageKey"].(string); ok && len(key) <= 512 {
 					metadata["storageKey"] = key
 				}
+				// URL-backed templates have no resource key. Keep bounded preview URLs,
+				// but never inline media, prompts, or the rest of the node payload.
+				for _, key := range []string{"content", "previewContent"} {
+					if value, ok := original[key].(string); ok && canvasLibraryMediaURL(value) {
+						metadata[key] = value
+					}
+				}
 			}
 			item["metadata"] = metadata
 			preview = append(preview, item)
@@ -111,4 +119,18 @@ func (s *Service) UserCanvasProjectsPage(userID string, page int, pageSize int, 
 		result.Projects = append(result.Projects, CanvasLibrarySummary{ID: project.ID, ProjectID: project.ProjectID, Title: project.Title, Revision: project.Revision, CreatedAt: project.CreatedAt, UpdatedAt: project.UpdatedAt, NodeCount: len(document.Nodes), PreviewNodes: preview})
 	}
 	return result, nil
+}
+
+func canvasLibraryMediaURL(value string) bool {
+	if value == "" || len(value) > 2048 || strings.TrimSpace(value) != value || strings.Contains(value, "\\") {
+		return false
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.User != nil {
+		return false
+	}
+	if strings.HasPrefix(value, "/") {
+		return !strings.HasPrefix(value, "//") && parsed.Host == ""
+	}
+	return (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != ""
 }

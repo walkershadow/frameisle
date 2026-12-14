@@ -422,7 +422,7 @@ function getNodePresentation(node: CanvasNodeData) {
 }
 
 function isPreviewUrl(value?: string) {
-    return Boolean(value && /^(https?:|blob:|data:image\/|data:video\/|\/api\/)/.test(value));
+    return Boolean(value && /^(https?:|blob:|data:image\/|data:video\/|\/(?![\/\\]))/.test(value));
 }
 
 export function formatProjectTime(value: string) {
