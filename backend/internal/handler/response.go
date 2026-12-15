@@ -22,7 +22,7 @@ func ok(c *gin.Context, data any) {
 func fail(c *gin.Context, status int, err error) {
 	// Preserve structured business failures even at legacy callers that supply 400.
 	var appErr *service.AppError
-	if errors.As(err, &appErr) && validErrorStatus(appErr.Status) {
+	if status == http.StatusBadRequest && errors.As(err, &appErr) && validErrorStatus(appErr.Status) {
 		writeAppError(c, appErr)
 		return
 	}

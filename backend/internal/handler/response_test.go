@@ -29,6 +29,15 @@ func TestLegacyFailPreservesQuotaExceeded(t *testing.T) {
 	}
 }
 
+func TestLegacyFailPreservesExplicitForbidden(t *testing.T) {
+	recorder, context := responseTestContext()
+	fail(context, http.StatusForbidden, service.BadAuthRequest("跨站请求已拒绝"))
+	response := decodeFailureEnvelope(t, recorder)
+	if recorder.Code != http.StatusForbidden || response.Reason != string(service.ReasonForbidden) {
+		t.Fatalf("explicit rejection overwritten: %d %#v", recorder.Code, response)
+	}
+}
+
 func TestFailServiceRegistrationCooldown(t *testing.T) {
 	recorder, context := responseTestContext()
 	failService(context, &service.EmailCodeCooldownError{Seconds: 47})
