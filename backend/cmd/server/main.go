@@ -44,6 +44,17 @@ func run(ctx context.Context) error {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		return err
 	}
+	logConfig, err := logging.ConfigFromEnv()
+	if err != nil {
+		return err
+	}
+	runtimeLog, requestLog, stopLogs, err := logging.PersistentLogs(ctx, dataDir)
+	if err != nil {
+		return fmt.Errorf("initialize persistent logs: %w", err)
+	}
+	defer stopLogs()
+	logConfig.Output = runtimeLog
+	logging.Setup(logConfig)
 	db, err := database.Open(database.Config{
 		Driver:  env("CANVAS_DATABASE_DRIVER", "sqlite"),
 		DSN:     os.Getenv("DATABASE_URL"),
@@ -129,7 +140,7 @@ func run(ctx context.Context) error {
 	}
 	r := gin.New()
 	// 访问日志：成功的查询类请求只在 debug 级别输出，避免轮询和列表查询把日志打爆。
-	r.Use(logging.AccessLog(redactCanvasSharePath), logging.Recovery())
+	r.Use(logging.RequestAudit(requestLog), logging.AccessLog(redactCanvasSharePath), logging.Recovery())
 	r.Use(handler.RequestCorrelationMiddleware())
 	corsMiddleware, err := cors()
 	if err != nil {

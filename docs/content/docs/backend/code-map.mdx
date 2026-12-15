@@ -6,6 +6,11 @@ description: 从产品功能快速定位主要代码入口
 
 # 代码功能地图
 
+## 持久日志与生成余额校验
+
+`internal/logging/daily.go` 管理 UTC 按日文件和保留期，`audit.go` 记录脱敏生成请求响应；
+`cmd/server/main.go` 接入数据卷，`handler/response.go` 保留旧接口的结构化业务错误。
+
 指定模型兑换码：`app/redeem_model_scope.go` 校验批次模型和有效天数；`repository/finance_redeem.go` 原子核销并生成 `CreditGrant`；前端 `redemption-codes-panel.tsx` / `redemption-codes-modals.tsx` 负责批次表单、确认与范围展示。
 
 ## 定向受限积分

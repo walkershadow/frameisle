@@ -342,7 +342,7 @@ func (s *Service) AdminAdjustCredits(actor *model.User, userID string, req Admin
 	}
 	account, err := s.repo.AdjustCredits(userID, actor.ID, req.AmountMicrocredits, truncateRunes(note, 500))
 	if errors.Is(err, repository.ErrInsufficientCredits) {
-		return nil, BadAuthRequest("用户可用积分不足，不能执行本次扣减")
+		return nil, QuotaExceeded("用户可用积分不足，不能执行本次扣减")
 	}
 	if err != nil {
 		return nil, err
@@ -698,10 +698,10 @@ func (s *Service) ReserveProxyBillingWithBody(userID string, channelID string, m
 	if err := s.repo.ReserveBillingOrder(order); err != nil {
 		var poolErr *repository.InsufficientPoolCreditsError
 		if errors.As(err, &poolErr) {
-			return nil, BadAuthRequest(poolErr.Error())
+			return nil, QuotaExceeded(poolErr.Error())
 		}
 		if errors.Is(err, repository.ErrInsufficientCredits) {
-			return nil, BadAuthRequest("积分不足，请先使用兑换码充值")
+			return nil, QuotaExceeded("积分不足，请先使用兑换码充值")
 		}
 		return nil, err
 	}

@@ -275,10 +275,10 @@ func (s *Service) CreateTask(userID string, req CreateTaskRequest) (*model.Task,
 	}
 	var poolErr *repository.InsufficientPoolCreditsError
 	if errors.As(err, &poolErr) {
-		return nil, BadAuthRequest(poolErr.Error())
+		return nil, QuotaExceeded(poolErr.Error())
 	}
 	if errors.Is(err, repository.ErrInsufficientCredits) {
-		return nil, BadAuthRequest("积分不足，请先使用兑换码充值")
+		return nil, QuotaExceeded("积分不足，请先使用兑换码充值")
 	}
 	if errors.Is(err, repository.ErrLogicalModelUnavailable) {
 		return nil, BadAuthRequest("所选模型已停用、归档或配置已更新，请重新选择")

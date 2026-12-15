@@ -20,6 +20,12 @@ func ok(c *gin.Context, data any) {
 
 // fail 只接受调用方已经确认可公开的错误；service 返回值统一交给 failService 投影。
 func fail(c *gin.Context, status int, err error) {
+	// Preserve structured business failures even at legacy callers that supply 400.
+	var appErr *service.AppError
+	if errors.As(err, &appErr) && validErrorStatus(appErr.Status) {
+		writeAppError(c, appErr)
+		return
+	}
 	message := http.StatusText(status)
 	if err != nil && strings.TrimSpace(err.Error()) != "" {
 		message = err.Error()

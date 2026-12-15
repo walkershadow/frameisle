@@ -666,6 +666,7 @@ func currentUser(c *gin.Context, svc *service.Service) (*model.User, error) {
 	if expected := c.GetHeader("X-Canvas-Expected-User"); expected != "" && expected != user.ID {
 		return nil, service.Forbidden("账号已切换，请重新加载后重试")
 	}
+	c.Set("canvas.audit_user_id", user.ID)
 	return user, nil
 }
 

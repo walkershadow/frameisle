@@ -4,6 +4,8 @@
 
 ## 部署与更新入口
 
+- [后端持久日志与请求排障](content/docs/backend/persistent-logs.mdx)：按天归档、14 天保留、请求响应脱敏及部署验收。
+
 - [FrameIsle v1.8.7.2.1 发布与部署验收](content/docs/backend/frameisle-release-1-8-7-2-1.mdx)：自有 Release、双架构产物、us1 受限部署、初始化、备份恢复与开放边界。
 - [FrameIsle us1 部署与上线清单](content/docs/backend/frameisle-us1-launch.mdx)：保留部署前历史方案与后续 Google/Stripe、迁移接线步骤；当前实际状态以上述验收记录为准。
 

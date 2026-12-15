@@ -20,6 +20,15 @@ type failureEnvelope struct {
 	Reason string `json:"reason"`
 }
 
+func TestLegacyFailPreservesQuotaExceeded(t *testing.T) {
+	recorder, context := responseTestContext()
+	fail(context, http.StatusBadRequest, service.QuotaExceeded("积分不足，请充值后重试"))
+	response := decodeFailureEnvelope(t, recorder)
+	if recorder.Code != http.StatusForbidden || response.Code != service.CodeQuotaExceeded || response.Reason != string(service.ReasonQuotaExceeded) || response.Msg != "积分不足，请充值后重试" {
+		t.Fatalf("quota failure lost at legacy task handler: %d %#v", recorder.Code, response)
+	}
+}
+
 func TestFailServiceRegistrationCooldown(t *testing.T) {
 	recorder, context := responseTestContext()
 	failService(context, &service.EmailCodeCooldownError{Seconds: 47})

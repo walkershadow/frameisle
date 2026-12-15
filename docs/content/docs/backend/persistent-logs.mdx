@@ -1,0 +1,66 @@
+---
+title: 后端持久日志与请求排障
+description: 按天留存运行日志和任务请求响应，独立于容器生命周期
+---
+
+# 后端持久日志与请求排障
+
+后端同时向标准错误和持久文件输出运行日志。默认目录为
+`CANVAS_BACKEND_DATA_DIR/logs`，生产 Compose 固定为持久数据卷中的 `/data/logs`。
+更新或重建 backend 容器不删除这些文件；删除数据卷仍会删除日志。
+本功能不归档 nginx、PostgreSQL、Redis 和独立 Agent 容器的标准输出。
+
+## 配置和清理
+
+| 配置 | 默认值 | 含义 |
+| --- | --- | --- |
+| `CANVAS_LOG_DIR` | 数据目录下的 `logs` | 宿主机运行可覆盖；自定义路径必须配置持久挂载 |
+| `CANVAS_LOG_RETENTION_DAYS` | `14` | 包含今天的最近 N 个 UTC 自然日，允许 1–3650 |
+| `CANVAS_LOG_LEVEL` | `info` | 运行日志级别；不影响独立请求诊断记录 |
+| `CANVAS_LOG_FORMAT` | `text` | 运行日志格式；请求诊断始终为 JSON Lines |
+
+文件名为 `runtime-YYYY-MM-DD.log` 和 `requests-YYYY-MM-DD.log`，日期使用 UTC。
+新目录权限为 `0700`，新文件为 `0600`。进程重启追加到当天文件，不覆盖已有记录。
+启动时清理过期文件，运行时每分钟检查一次；只清理本功能两种命名的普通文件。
+例如保留 14 天且当前为 12 月 15 日 UTC 时，保留 12 月 2 日及之后的文件。
+目录不可写或保留天数非法时启动失败；运行中写入或清理失败会写标准错误，不中断业务请求。
+
+调整保留期只需修改部署 `.env` 中的 `CANVAS_LOG_RETENTION_DAYS` 并重新创建 backend 容器。
+无需修改代码或迁移数据库；缩短期限会在下次启动时清理超期文件。
+
+## 请求和响应
+
+每个经过后端的请求记录时间、路由模板、方法、HTTP 状态、耗时、request ID、trace ID
+及可取得的已认证用户 ID。路由模板不包含分享 token；不记录请求查询串、Cookie、Authorization 或原始 headers。
+
+以下 POST 请求额外保存实际经过服务端的 JSON 请求、响应正文：
+
+- `/api/tasks`、`/api/workbench/tasks`；
+- `/api/tasks/:id/retry`、`/api/tasks/:id/recover-media`；
+- `/api/creation/*`；
+- `/api/teams/*/tasks*`。
+
+正文保留提示词、模型、参数、业务错误码、reason 和提示消息，并递归脱敏 API Key、密码、
+token、Cookie、认证 headers、URL 和内嵌 JSON 中的凭据。日志包含创作内容，按私有运维数据管理。
+这不是可原样重放的凭据副本，也不记录模型上游 HTTP 流量。
+
+单侧正文最多捕获 1 MiB；超过上限、无效 JSON、非 JSON、空正文或未被处理器读取的正文
+会明确记录 `omitted`，不保存不完整的敏感片段。上传二进制、登录凭据、管理密钥、SSE
+和下载只记录元数据，不缓冲完整响应，不改变 Flush 行为。
+前端阻止提交而未发出的请求、浏览器网络断开、历史已删除的容器日志无法由此功能补录。
+
+## 发布前准备与验收
+
+1. 发布包含本次后端及 Compose 改动的 dev Release，通过原有镜像和 Host Updater 流程部署；
+   不使用未提交的本地工作区直接覆盖生产容器。
+2. 确认实际 backend 的 `/data` 为既有持久卷且可写、有足够磁盘空间。保留原数据卷和回滚版本，
+   不执行 `docker compose down -v`。本次不需要数据库结构迁移。
+3. `.env` 可显式加入 `CANVAS_LOG_RETENTION_DAYS=14`；不配置时也默认 14。
+4. 部署后使用无可用余额的测试账号提交合法生成参数，确认 HTTP 403、业务码 40301、
+   `reason=quota_exceeded`，页面提示积分不足；确认没有生成任务、计费订单或上游付费调用。
+5. 按响应中的 `X-Request-ID` 检索当天 `requests-*.log`，确认同一记录包含脱敏请求和响应、
+   用户 ID 及错误 reason。后台前端事件应归类为 `insufficient_credits`。
+6. 在测试环境重建 backend，确认历史文件仍在且当天追加正常；验证跨日切分、保留期和 SSE。
+   生产回滚旧镜像时日志卷保持原样，旧版本不会继续写入本功能文件。
+
+专项验证输出保存在工作区 `.local/cache/verify/task-diagnostics-*.log`，不提交日志或构建产物。

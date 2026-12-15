@@ -2,6 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { CONTENT_MODERATION_MESSAGE, generationErrorMessage, generationFailureMetadata } from "../src/lib/generation-error";
 import { STORAGE_LIMIT_REASONS } from "../src/lib/workspace-storage";
 
+test("insufficient task credits display a recharge message instead of invalid settings", () => {
+    const error = Object.assign(new Error("积分不足，请充值后重试"), { reason: "quota_exceeded", status: 403 });
+    expect(generationErrorMessage(error)).toBe("积分或额度不足，请充值后再试。");
+});
+
 test("Agent history quota explains recovery without offering file storage", () => {
     const reason = "agent_history_capacity_exceeded";
     expect(generationErrorMessage({ reason })).toContain("管理员");
