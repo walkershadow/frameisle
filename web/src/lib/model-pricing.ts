@@ -54,8 +54,8 @@ export function priceTiersForCurrentSelection(tiers: ModelPriceTier[], capabilit
     return matched;
 }
 
-export function priceTierSummaryLabel(tiers: ModelPriceTier[], capability?: ModelCapability, compactTokenUnit = false) {
-    if (tiers.some((tier) => tier.billingMode === "image_usage")) return "按图片输入张数及实际输出像素计费";
+export function priceTierSummaryLabel(tiers: ModelPriceTier[], capability?: ModelCapability, compactTokenUnit = false, english = false) {
+    if (tiers.some((tier) => tier.billingMode === "image_usage")) return english ? "Based on input images and output pixels" : "按图片输入张数及实际输出像素计费";
     const unitPrices = (billingMode: ModelPriceTier["billingMode"]) =>
         tiers
             .filter((tier) => tier.billingMode === billingMode)
@@ -70,16 +70,19 @@ export function priceTierSummaryLabel(tiers: ModelPriceTier[], capability?: Mode
         .flatMap((tier) => [tier.outputTokenPriceMicrocredits, ...(tier.tokenPriceRules || []).map((rule) => rule.outputTokenPriceMicrocredits)])
         .map((value) => value / 1_000_000)
         .filter((value) => Number.isFinite(value) && value >= 0);
+    const perSecond = english ? "credits/s" : "积分/秒";
     const timeBased = tokenTiers.some((tier) => tier.tokenPriceRules?.length);
     return (
         [
-            fixedRequestValues.length ? formatPriceRange(fixedRequestValues, "积分") : "",
-            perSecondValues.length ? `${referenceValues.length ? "无参考视频 " : ""}${formatPriceRange(perSecondValues, "积分/秒")}` : "",
-            referenceValues.length ? `有参考视频 ${formatPriceRange(referenceValues, "积分/秒")}` : "",
-            tokenValues.length ? `${capability === "video" ? "" : "输出 "}${formatPriceRange(tokenValues, compactTokenUnit ? "/M Token" : capability === "video" ? "积分/百万视频 Token" : "积分/百万 Token")}${timeBased ? " · 分时" : ""}` : "",
+            fixedRequestValues.length ? formatPriceRange(fixedRequestValues, english ? "credits" : "积分") : "",
+            perSecondValues.length ? `${referenceValues.length ? (english ? "Without reference video " : "无参考视频 ") : ""}${formatPriceRange(perSecondValues, perSecond)}` : "",
+            referenceValues.length ? `${english ? "With reference video " : "有参考视频 "}${formatPriceRange(referenceValues, perSecond)}` : "",
+            tokenValues.length
+                ? `${capability === "video" ? "" : english ? "Output " : "输出 "}${formatPriceRange(tokenValues, compactTokenUnit ? "/M Token" : english ? (capability === "video" ? "credits/M video tokens" : "credits/M tokens") : capability === "video" ? "积分/百万视频 Token" : "积分/百万 Token")}${timeBased ? (english ? " · Time-based" : " · 分时") : ""}`
+                : "",
         ]
             .filter(Boolean)
-            .join(" · ") || "未配置"
+            .join(" · ") || (english ? "Not configured" : "未配置")
     );
 }
 

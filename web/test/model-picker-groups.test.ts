@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { groupModelsForPicker, modelChannelLabel } from "../src/lib/model-picker-groups";
+import { groupModelsForPicker, modelGroupSubtitle, modelChannelLabel } from "../src/lib/model-picker-groups";
 import { groupModelsByDisplayName, modelCompatibilityError, modelGroupReferenceLimits, resolveCompatibleModel } from "../src/lib/model-selection";
 import { modelQuoteRequest, priceTiersForCurrentSelection, priceTierSummaryLabel } from "../src/lib/model-pricing";
 import { systemChannelModelChannels } from "../src/lib/user-session";
@@ -64,6 +64,9 @@ test("grouping uses display name even when model keys differ, without merging ch
     const groups = groupModelsForPicker(config, selectableModelsByCapability(config, "video"));
     expect(groups).toHaveLength(1);
     expect(groups[0].label).toBe("MiniMax H3");
+    expect(modelGroupSubtitle(groups[0], false)).toBe("2 channels · Platform");
+    expect(modelGroupSubtitle({ ...groups[0], models: groups[0].models.slice(0, 1) }, false)).toBe("1 channel · Platform");
+    expect(modelGroupSubtitle(groups[0], true)).toBe("2个渠道 · 平台服务");
     expect(groups[0].models.map((item) => item.models)).toEqual([["mita::MiniMax H3"], ["other::minimax-h3-alt"]]);
     expect(groups[0].models.map((item) => item.label)).toEqual(["秘塔（满血渠道）", "秘塔（满血渠道）"]);
 });

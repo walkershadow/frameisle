@@ -5,10 +5,18 @@ export type ModelPickerGroup = {
     key: string;
     label: string;
     icon: string;
-    scope: string;
+    scope: "platform" | "personal" | "";
     kind: "product" | "channel";
     models: DisplayModelGroup[];
 };
+
+export function modelGroupSubtitle(group: ModelPickerGroup, zh: boolean) {
+    const count = group.models.length;
+    const product = group.kind === "product";
+    const unit = zh ? (product ? "个渠道" : "个模型") : " " + (product ? "channel" : "model") + (count === 1 ? "" : "s");
+    const scope = group.scope === "platform" ? (zh ? "平台服务" : "Platform") : group.scope === "personal" ? (zh ? "我的模型" : "My models") : "";
+    return [count + unit, scope].filter(Boolean).join(" · ");
+}
 
 export { isDirectSystemModel } from "@/lib/model-selection";
 
@@ -20,7 +28,7 @@ export function modelChannelLabel(config: AiConfig, value: string) {
 }
 
 // 一级按已设置的模型展示名跨渠道聚合，空值归入未分类；二级保留独立调用与售价。
-export function groupModelsForPicker(config: AiConfig, options: string[]): ModelPickerGroup[] {
+export function groupModelsForPicker(config: AiConfig, options: string[], zh = true): ModelPickerGroup[] {
     const groups = new Map<string, ModelPickerGroup>();
     for (const channel of config.channels) {
         const models = options.filter((value) => resolveModelChannel(config, value).id === channel.id);
@@ -31,7 +39,7 @@ export function groupModelsForPicker(config: AiConfig, options: string[]): Model
             const key = JSON.stringify(["product", label]);
             let group = groups.get(key);
             if (!group) {
-                group = { key, label, icon: modelIcon(config, value), scope: "平台服务", kind: "product", models: [] };
+                group = { key, label: !zh && label === "未分类" ? "Uncategorized" : label, icon: modelIcon(config, value), scope: "platform", kind: "product", models: [] };
                 groups.set(key, group);
             }
             group.models.push({ key: value, label: modelChannelLabel(config, value), models: [value] });
@@ -41,9 +49,9 @@ export function groupModelsForPicker(config: AiConfig, options: string[]): Model
             const key = JSON.stringify(["channel", channel.id]);
             groups.set(key, {
                 key,
-                label: channel.scope === "system" ? "系统模型" : channel.name || "未命名渠道",
+                label: channel.scope === "system" ? (zh ? "系统模型" : "System models") : channel.name || (zh ? "未命名渠道" : "Unnamed channel"),
                 icon: modelIcon(config, otherModels[0]),
-                scope: channel.id === PUBLIC_MODEL_CATALOG_ID ? "" : "我的模型",
+                scope: channel.id === PUBLIC_MODEL_CATALOG_ID ? "" : "personal",
                 kind: "channel",
                 models: groupModelsByDisplayName(config, otherModels),
             });

@@ -1,4 +1,4 @@
-import { translate as translateStudio } from "@/i18n";
+import { currentLocale, translate as translateStudio } from "@/i18n";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Coins } from "lucide-react";
 import { Popover } from "antd";
@@ -9,7 +9,7 @@ import { canvasThemes, type CanvasTheme } from "@/lib/canvas-theme";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
 import { formatPriceRange, modelQuoteDescription, modelQuoteRequest, normalizeTierResolution, priceTierSummaryLabel, priceTiersForCurrentSelection, tokenPriceRuleDescription } from "@/lib/model-pricing";
 import { compatibleModelInGroup, configuredModelDisplayName, modelCompatibilityError, resolveCompatibleModel, type ModelRequirements } from "@/lib/model-selection";
-import { groupModelsForPicker, isDirectSystemModel, modelChannelLabel, type ModelPickerGroup } from "@/lib/model-picker-groups";
+import { groupModelsForPicker, modelGroupSubtitle, isDirectSystemModel, modelChannelLabel, type ModelPickerGroup } from "@/lib/model-picker-groups";
 import { cn } from "@/lib/utils";
 import { modelDisplayName, modelIcon, modelOptionName, resolveModelChannel, selectableModelsByCapability, type AiConfig, type ModelCapability } from "@/stores/use-config-store";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
@@ -111,7 +111,8 @@ export function ModelPicker({
         // 按需加载，避免静态模型展示也初始化整个用户会话模块。
         void import("@/lib/user-session").then(({ refreshSystemChannels }) => refreshSystemChannels()).catch(() => {});
     };
-    const optionGroups = useMemo(() => groupModelsForPicker(config, options), [config, options]);
+    const zh = useLocaleStore((s) => s.locale === "zh-CN");
+    const optionGroups = useMemo(() => groupModelsForPicker(config, options, zh), [config, options, zh]);
     const storedCurrent = value?.trim() || "";
     // 参数档位会在选中模型后由调用方归一到其能力配置，不能因为旧模型留下的参数而禁止切换。
     const selectionRequirements = requirements ? { ...requirements, videoSeconds: undefined, imageSize: undefined, options: undefined } : undefined;
@@ -267,19 +268,14 @@ export function ModelPicker({
                                     <span className="canvas-model-picker-brand-copy">
                                         <span className="flex items-center gap-2 min-w-0">
                                             <strong className="truncate">{group.label}</strong>
-                                            {group.scope === "我的模型" ? (
+                                            {group.scope === "personal" ? (
                                                 <span className="shrink-0 rounded px-2 py-0.5 text-[var(--fs-label)] font-medium leading-none bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25">
                                                     {translateStudio("studioCopy.se00e80751f7a")}
                                                 </span>
                                             ) : null}
                                         </span>
                                         <small className="canvas-model-picker-brand-meta">
-                                            <span className="canvas-model-picker-brand-subtext">
-                                                {group.models.length}
-                                                {translateStudio("studioCopy.s3a116815bc9d")}
-                                                {group.kind === "product" ? translateStudio("studioCopy.sc35ffb529d5d") : translateStudio("studioCopy.sc98e118e0a43")}
-                                                {group.scope ? ` · ${group.scope}` : ""}
-                                            </span>
+                                            <span className="canvas-model-picker-brand-subtext">{modelGroupSubtitle(group, zh)}</span>
                                             <ModelRecentHealthTrack availability={groupAvailability(config, group)} />
                                         </small>
                                     </span>
@@ -310,19 +306,14 @@ export function ModelPicker({
                                         <span className="canvas-model-picker-brand-copy">
                                             <span className="flex items-center gap-2 min-w-0">
                                                 <strong className="truncate">{group.label}</strong>
-                                                {group.scope === "我的模型" ? (
+                                                {group.scope === "personal" ? (
                                                     <span className="shrink-0 rounded px-2 py-0.5 text-[var(--fs-label)] font-medium leading-none bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/25">
                                                         {translateStudio("studioCopy.se00e80751f7a")}
                                                     </span>
                                                 ) : null}
                                             </span>
                                             <small className="canvas-model-picker-brand-meta">
-                                                <span className="canvas-model-picker-brand-subtext">
-                                                    {group.models.length}
-                                                    {translateStudio("studioCopy.s3a116815bc9d")}
-                                                    {group.kind === "product" ? translateStudio("studioCopy.sc35ffb529d5d") : translateStudio("studioCopy.sc98e118e0a43")}
-                                                    {group.scope ? ` · ${group.scope}` : ""}
-                                                </span>
+                                                <span className="canvas-model-picker-brand-subtext">{modelGroupSubtitle(group, zh)}</span>
                                                 <ModelRecentHealthTrack availability={groupAvailability(config, group)} />
                                             </small>
                                         </span>
@@ -595,7 +586,11 @@ function modelMenuPrice(config: AiConfig, model: string, capability?: ModelCapab
             ? { kind: "estimate", label: formatPriceRange([rate / 1_000_000], "/M Token"), title: translateStudio("studioCopy.sd4ab01401e53", { p0: formatPriceRange([rate / 1_000_000], translateStudio("studioCopy.s5410ba047e13")) }) }
             : { kind: "estimate" };
     }
-    return { kind: "fixed", value: cost.unitPriceMicrocredits / 1_000_000, unit: cost.billingMode === "per_second" ? translateStudio("studioCopy.s9dcdc2b289b9") : translateStudio("studioCopy.s172fb7e67b9b") };
+    return {
+        kind: "fixed",
+        value: cost.unitPriceMicrocredits / 1_000_000,
+        unit: currentLocale() === "en-US" ? (cost.billingMode === "per_second" ? "s" : "request") : cost.billingMode === "per_second" ? translateStudio("studioCopy.s9dcdc2b289b9") : translateStudio("studioCopy.s172fb7e67b9b"),
+    };
 }
 
 function pickerModelDisplayName(config: AiConfig, model: string, showConfiguredModelName: boolean) {
@@ -629,14 +624,15 @@ function channelTierPriceSummary(
     allTiers: NonNullable<NonNullable<AiConfig["channels"][number]["modelCosts"]>[number]["logicalPriceTiers"]>,
     capability?: ModelCapability,
 ): Extract<ModelMenuPrice, { kind: "tiers" }> {
-    const label = priceTierSummaryLabel(visibleTiers, capability, true);
+    const english = currentLocale() === "en-US";
+    const label = priceTierSummaryLabel(visibleTiers, capability, true, english);
     const ruleNotes = allTiers.flatMap((tier) => tier.tokenPriceRules || []).map(tokenPriceRuleDescription);
     return {
         kind: "tiers",
         label,
         compactLabel: label,
         title: translateStudio("studioCopy.s707aaaf31c10", {
-            p0: allTiers.map((tier) => `${tierSpecificationLabel(tier)} ${priceTierSummaryLabel([tier], capability)}`).join("；"),
+            p0: allTiers.map((tier) => `${tierSpecificationLabel(tier)} ${priceTierSummaryLabel([tier], capability, false, english)}`).join("；"),
             p1: allTiers.some((tier) => tier.billingMode === "token") ? (capability === "video" ? translateStudio("studioCopy.s313bdf428da5") : translateStudio("studioCopy.s4f9190be84a2")) : "",
             p2: ruleNotes.length ? translateStudio("studioCopy.s76ec7d3e014f", { p0: ruleNotes.join("；") }) : "",
         }),
@@ -708,7 +704,7 @@ function ModelPrice({ price, quote, compact = false }: { price: ModelMenuPrice |
         <span className="model-picker-price inline-flex shrink-0 items-center gap-1 text-[var(--fs-tiny)] font-semibold tabular-nums">
             <Coins className="model-picker-price-icon" aria-hidden="true" />
             {price.value.toLocaleString("zh-CN", { maximumFractionDigits: compact ? 3 : 6 })}
-            {compact ? "/" : translateStudio("studioCopy.s495e0d2a57d0")}
+            {compact ? "/" : currentLocale() === "en-US" ? " credits/" : translateStudio("studioCopy.s495e0d2a57d0")}
             {price.unit}
         </span>
     );

@@ -1,3 +1,4 @@
+import { useLocaleStore } from "../src/stores/use-locale-store";
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ModelLabel, ModelPicker } from "../src/components/model-picker";
@@ -6,6 +7,22 @@ import { defaultModelCapabilityConfig } from "../src/lib/model-capabilities";
 import { requestCreditCost } from "../src/lib/model-pricing";
 import type { ModelRequirements } from "../src/lib/model-selection";
 import { createModelChannel, defaultConfig, normalizeConfigSnapshot } from "../src/stores/use-config-store";
+
+test("English picker shows localized per-second and fixed prices", () => {
+    const locale = useLocaleStore.getState().locale;
+    try {
+        useLocaleStore.setState({ locale: "en-US" });
+        const config = fixture();
+        const render = () => renderToStaticMarkup(<ModelLabel config={config} model={config.model} capability="video" theme={canvasThemes.light} creationVariant showConfiguredModelName={false} showPrice showDescription />);
+        expect(render()).toContain("0.1-0.2 credits/s");
+        const tier = config.channels[0].modelCosts![0].logicalPriceTiers![0];
+        config.channels[0].modelCosts![0].logicalPriceTiers = [{ ...tier, billingMode: "fixed_request", unitPriceMicrocredits: 90000000 }];
+        expect(render()).toContain("90 credits");
+        expect(render()).not.toContain("积分");
+    } finally {
+        useLocaleStore.setState({ locale });
+    }
+});
 
 function fixture() {
     const channel = createModelChannel({
