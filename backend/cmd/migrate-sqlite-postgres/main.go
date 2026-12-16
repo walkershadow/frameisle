@@ -424,6 +424,7 @@ func migrations() []tableMigration {
 		migrateTable[model.CreditLedgerEntry]("credit_ledger_entries"),
 		migrateTable[model.ExternalAPIKey]("external_api_keys"),
 		migrateTable[model.ExternalRequest]("external_requests"),
+		migrateTable[model.RewardPolicy]("reward_policies"),
 		migrateTable[model.DailyGrantPolicy]("daily_grant_policies"),
 		migrateTable[model.CreditGrant]("credit_grants"),
 		migrateTable[model.BillingFundingAllocation]("billing_funding_allocations"),

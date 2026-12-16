@@ -24,6 +24,17 @@ const ledgerTitleKeys = {
 export function WalletHistoryRow({ entry }: { entry: WalletHistoryEntry }) {
     const { t } = useTranslation();
     const billing = entry.type === "billing" ? entry : null;
+    const topup = entry.type === "payment_topup";
+    const sources = (
+        [
+            ["credits", entry.creditsMicrocredits],
+            ["rewards", entry.rewardMicrocredits],
+            ["gift", entry.giftMicrocredits],
+        ] as const
+    )
+        .filter(([, value]) => value && value > 0)
+        .map(([name, value]) => t("giftCredits." + name) + " " + (topup ? "+" : "−") + formatCredits(value || 0, 6))
+        .join(" · ");
     const positive = entry.type !== "billing" && entry.amountMicrocredits > 0;
     const arkGroup = entry.scene === "ark_asset_group";
     const note = entry.note && entry.type !== "team_transfer" ? (arkGroup ? entry.note : generationErrorMessage(entry.note)) : "";
@@ -68,6 +79,11 @@ export function WalletHistoryRow({ entry }: { entry: WalletHistoryEntry }) {
             </span>
             <div>
                 <strong>{summary ? `${title} · ${summary}` : title}</strong>
+                {sources && (
+                    <span className="workspace-wallet-ledger-detail" title={sources}>
+                        {sources}
+                    </span>
+                )}
                 {detail ? <span className="workspace-wallet-ledger-detail">{detail}</span> : null}
                 {description ? <span title={description}>{description}</span> : null}
             </div>
@@ -75,7 +91,7 @@ export function WalletHistoryRow({ entry }: { entry: WalletHistoryEntry }) {
             {entry.type !== "billing" ? (
                 <b className={positive ? "is-income" : "is-consume"}>
                     {positive ? "+" : ""}
-                    {formatCredits(entry.amountMicrocredits, 6)}
+                    {formatCredits(entry.amountMicrocredits + (topup ? entry.rewardMicrocredits || 0 : 0), 6)}
                 </b>
             ) : null}
         </article>

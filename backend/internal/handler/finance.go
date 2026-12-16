@@ -13,6 +13,7 @@ import (
 func RegisterFinanceRoutes(r *gin.RouterGroup, svc *service.Service) {
 	registerBalanceMigrationRoutes(r, svc)
 	registerDailyGrantPolicyRoutes(r, svc)
+	registerRewardRoutes(r, svc)
 	registerChannelModelBatchRoutes(r, svc)
 	r.GET("/wallet", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")

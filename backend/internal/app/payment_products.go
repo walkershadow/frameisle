@@ -118,7 +118,7 @@ func (s *Service) CreateTopupProduct(actor *model.User, request TopupProductRequ
 	if err := s.repo.CreateTopupProduct(product); err != nil {
 		return nil, err
 	}
-	if err := s.appendAdminAudit(actor, "topup_product.create", "topup_product", product.ID, "创建充值商品", map[string]any{"kind": product.Kind, "amountFen": product.AmountFen, "currency": product.Currency, "creditsMicrocredits": product.CreditsMicrocredits, "storageBytes": product.StorageBytes, "storageDurationDays": product.StorageDurationDays, "saleStrategy": product.SaleStrategy}); err != nil {
+	if err := s.appendAdminAudit(actor, "topup_product.create", "topup_product", product.ID, "创建充值商品", map[string]any{"kind": product.Kind, "amountFen": product.AmountFen, "currency": product.Currency, "creditsMicrocredits": product.CreditsMicrocredits, "rewardMicrocredits": product.RewardMicrocredits, "rewardDays": product.RewardDays, "storageBytes": product.StorageBytes, "storageDurationDays": product.StorageDurationDays, "saleStrategy": product.SaleStrategy}); err != nil {
 		return nil, err
 	}
 	return product, nil
@@ -153,7 +153,7 @@ func (s *Service) UpdateTopupProduct(actor *model.User, id string, request Topup
 	if err != nil {
 		return nil, err
 	}
-	if err := s.appendAdminAudit(actor, "topup_product.update", "topup_product", product.ID, "更新充值商品", map[string]any{"kind": product.Kind, "enabled": product.Enabled, "saleStrategy": product.SaleStrategy}); err != nil {
+	if err := s.appendAdminAudit(actor, "topup_product.update", "topup_product", product.ID, "更新充值商品", map[string]any{"kind": product.Kind, "enabled": product.Enabled, "saleStrategy": product.SaleStrategy, "creditsMicrocredits": product.CreditsMicrocredits, "rewardMicrocredits": product.RewardMicrocredits, "rewardDays": product.RewardDays}); err != nil {
 		return nil, err
 	}
 	return s.repo.TopupProduct(product.ID)
@@ -196,6 +196,9 @@ func topupProductFromRequest(id, actorID string, request TopupProductRequest, st
 			return nil, BadAuthRequest("充值积分必须为 0.000001 至 10 亿积分")
 		}
 	}
+	if request.RewardMicrocredits < 0 || (request.RewardMicrocredits > 0 && (request.RewardMicrocredits >= request.CreditsMicrocredits || request.RewardDays < 0 || request.RewardDays > 3650)) || (request.RewardMicrocredits == 0 && request.RewardDays != 0) {
+		return nil, BadAuthRequest("奖励须小于积分总额，有效期为 0（永久）或 1–3650 天，关闭时请清零")
+	}
 	strategy := request.SaleStrategy
 	if strategy == "" {
 		strategy = model.TopupSaleStrategyUnlimited
@@ -230,7 +233,7 @@ func topupProductFromRequest(id, actorID string, request TopupProductRequest, st
 	}
 	return &model.TopupProduct{
 		ID: id, Name: name, Description: truncateRunes(strings.TrimSpace(request.Description), 500),
-		Kind: kind, AmountFen: request.AmountFen, Currency: currency, CreditsMicrocredits: request.CreditsMicrocredits,
+		Kind: kind, AmountFen: request.AmountFen, Currency: currency, CreditsMicrocredits: request.CreditsMicrocredits, RewardMicrocredits: request.RewardMicrocredits, RewardDays: request.RewardDays,
 		StorageBytes: request.StorageBytes, StorageDurationDays: request.StorageDurationDays,
 		Enabled: request.Enabled, SortOrder: request.SortOrder, SaleStrategy: strategy,
 		PeriodDays: request.PeriodDays, PeriodPurchaseLimit: request.PeriodPurchaseLimit,

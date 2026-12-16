@@ -1,3 +1,4 @@
+import { RewardSettings } from "./reward-settings";
 import { PaymentBrandIcon } from "@/components/payment-brand-icons";
 import { StripeWebhookSettings } from "./stripe-webhook-settings";
 import { Callout } from "@/pages/admin/ui/controls";
@@ -62,6 +63,9 @@ type ProductFormValues = {
     /** 售价主单位（元 / 美元），提交时换算为最小单位。 */
     amountYuan: number;
     credits?: number;
+    reward?: number;
+    rewardDays?: number;
+    rewardMode?: "days" | "permanent";
     storageGB?: number;
     storageDurationMode?: "permanent" | "days";
     storageDurationDays?: number;
@@ -299,6 +303,9 @@ export default function AdminPaymentsPage() {
                       currency: product.currency || "CNY",
                       amountYuan: product.amountFen / 100,
                       credits: product.kind === "storage" ? undefined : product.creditsMicrocredits / 1_000_000,
+                      reward: (product.rewardMicrocredits || 0) / 1_000_000,
+                      rewardMode: product.rewardDays ? "days" : "permanent",
+                      rewardDays: product.rewardDays || 90,
                       storageGB: product.kind === "storage" ? product.storageBytes / 1024 ** 3 : undefined,
                       storageDurationMode: product.storageDurationDays ? "days" : "permanent",
                       storageDurationDays: product.storageDurationDays || undefined,
@@ -311,7 +318,21 @@ export default function AdminPaymentsPage() {
                       saleStartAt: product.saleStartAt ? dayjs(product.saleStartAt) : undefined,
                       saleEndAt: product.saleEndAt ? dayjs(product.saleEndAt) : undefined,
                   }
-                : { kind: "credits", currency: defaultCurrency, enabled: true, sortOrder: products.length * 10, amountYuan: 10, credits: 10, storageGB: 10, storageDurationMode: "days", storageDurationDays: 30, saleStrategy: "unlimited" },
+                : {
+                      kind: "credits",
+                      currency: defaultCurrency,
+                      enabled: true,
+                      sortOrder: products.length * 10,
+                      amountYuan: 10,
+                      credits: 10,
+                      reward: 0,
+                      rewardMode: "permanent",
+                      rewardDays: 90,
+                      storageGB: 10,
+                      storageDurationMode: "days",
+                      storageDurationDays: 30,
+                      saleStrategy: "unlimited",
+                  },
         );
         setProductDrawer(product || null);
     };
@@ -326,6 +347,8 @@ export default function AdminPaymentsPage() {
             kind: values.kind || "credits",
             amountFen: Math.round(values.amountYuan * 100),
             currency: values.currency || defaultCurrency,
+            rewardMicrocredits: storage ? 0 : Math.round((values.reward || 0) * 1_000_000),
+            rewardDays: storage || !values.reward || values.rewardMode !== "days" ? 0 : values.rewardDays,
             creditsMicrocredits: storage ? 0 : Math.round((values.credits || 0) * 1_000_000),
             storageBytes: storage ? Math.round(values.storageGB || 0) * 1024 ** 3 : 0,
             storageDurationDays: storage && values.storageDurationMode === "days" ? values.storageDurationDays || 0 : 0,
@@ -522,7 +545,11 @@ export default function AdminPaymentsPage() {
             width: 180,
             align: "right",
             render: (_, product) => (
-                <span className="tabular-nums">{product.kind === "storage" ? `+${formatStorageCapacity(product.storageBytes)} · ${formatStorageDuration(product.storageDurationDays)}` : `${formatCredits(product.creditsMicrocredits)} 积分`}</span>
+                <span className="tabular-nums">
+                    {product.kind === "storage"
+                        ? `+${formatStorageCapacity(product.storageBytes)} · ${formatStorageDuration(product.storageDurationDays)}`
+                        : `${formatCredits(product.creditsMicrocredits)} 积分${product.rewardMicrocredits ? `（含 ${formatCredits(product.rewardMicrocredits)} 奖励积分 · ${product.rewardDays ? product.rewardDays + " 天" : "永久有效"}）` : ""}`}
+                </span>
             ),
         },
         { title: "排序", dataIndex: "sortOrder", width: 90, align: "center" },
@@ -734,6 +761,11 @@ export default function AdminPaymentsPage() {
                         key: "providers",
                         label: "支付渠道",
                         children: <AdminDataTable table={{ rowKey: "id", loading, columns: providerColumns, dataSource: providers, pagination: false, scroll: { x: 980 } }} empty={<AdminTableEmpty title="没有发现支付渠道插件" />} />,
+                    },
+                    {
+                        key: "rewards",
+                        label: "月度返赠",
+                        children: <RewardSettings />,
                     },
                     {
                         key: "products",
@@ -1135,7 +1167,7 @@ export default function AdminPaymentsPage() {
                         ) : (
                             <Form.Item
                                 name="credits"
-                                label="到账积分"
+                                label="到账总积分（含奖励）"
                                 rules={[
                                     { required: true },
                                     {
@@ -1151,6 +1183,42 @@ export default function AdminPaymentsPage() {
                             </Form.Item>
                         )}
                     </div>
+                    {selectedProductKind !== "storage" && (
+                        <>
+                            <div className="grid grid-cols-2 gap-3">
+                                <Form.Item
+                                    name="reward"
+                                    dependencies={["credits"]}
+                                    label="其中奖励积分（0 关闭）"
+                                    rules={[({ getFieldValue }) => ({ validator: (_, v) => (!v || v < getFieldValue("credits") ? Promise.resolve() : Promise.reject(new Error("奖励须小于总积分"))) })]}
+                                >
+                                    <InputNumber min={0} precision={6} className="w-full" />
+                                </Form.Item>
+                                <Form.Item noStyle shouldUpdate>
+                                    {({ getFieldValue }) =>
+                                        getFieldValue("reward") > 0 ? (
+                                            <>
+                                                <Form.Item name="rewardMode" label="奖励有效期">
+                                                    <Select
+                                                        options={[
+                                                            { value: "permanent", label: "永久有效" },
+                                                            { value: "days", label: "按天数" },
+                                                        ]}
+                                                    />
+                                                </Form.Item>
+                                                {getFieldValue("rewardMode") === "days" && (
+                                                    <Form.Item name="rewardDays" label="奖励有效天数" rules={[{ required: true }]}>
+                                                        <InputNumber min={1} max={3650} precision={0} className="w-full" />
+                                                    </Form.Item>
+                                                )}
+                                            </>
+                                        ) : null
+                                    }
+                                </Form.Item>
+                            </div>
+                            <p className="mb-4 text-sm text-foreground/65">例如 $1,000 商品填总积分 110,000、奖励 10,000，到账 100,000 普通积分和 10,000 奖励积分。仅影响新订单。</p>
+                        </>
+                    )}
                     {selectedProductKind === "storage" ? (
                         <div className="grid grid-cols-2 gap-3">
                             <Form.Item name="storageDurationMode" label="有效期" rules={[{ required: true }]}>

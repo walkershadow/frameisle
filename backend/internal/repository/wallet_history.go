@@ -8,6 +8,10 @@ import (
 
 // WalletHistoryEntry is a read projection: one billing order or one standalone credit entry.
 type WalletHistoryEntry struct {
+	FundingVersion       int                 `json:"-"`
+	CreditsMicrocredits  int64               `json:"creditsMicrocredits,omitempty"`
+	GiftMicrocredits     int64               `json:"giftMicrocredits,omitempty"`
+	RewardMicrocredits   int64               `json:"rewardMicrocredits,omitempty"`
 	ID                   string              `json:"id"`
 	Type                 string              `json:"type"`
 	AmountMicrocredits   int64               `json:"amountMicrocredits"`
@@ -28,7 +32,7 @@ func (r *Repository) WalletHistory(userID string, entryType string, limit int, o
 	ledger := r.db.Model(&model.CreditLedgerEntry{}).
 		Select(`credit_ledger_entries.id, credit_ledger_entries.type, amount_microcredits, model, scene, note, credit_ledger_entries.created_at,
 			'' AS billing_order_id, '' AS billing_status, 0 AS reserved_microcredits,
-			0 AS charged_microcredits, 0 AS refunded_microcredits, COALESCE(payment_orders.provider_id, '') AS payment_provider_id`).
+			0 AS funding_version, COALESCE(payment_orders.reward_microcredits,0) AS reward_microcredits, 0 AS charged_microcredits, 0 AS refunded_microcredits, COALESCE(payment_orders.provider_id, '') AS payment_provider_id`).
 		Joins("LEFT JOIN payment_orders ON payment_orders.id = credit_ledger_entries.payment_order_id AND payment_orders.user_id = credit_ledger_entries.user_id").
 		Where("credit_ledger_entries.account_id = ? AND billing_order_id = ? AND type <> ?", model.PersonalCreditAccountID(userID), "", model.CreditLedgerReserve)
 	orders := r.db.Model(&model.BillingOrder{}).
@@ -40,7 +44,7 @@ func (r *Repository) WalletHistory(userID string, entryType string, limit int, o
 			), '') ELSE error END AS note,
 			created_at, id AS billing_order_id, status AS billing_status,
 			reserved_amount_microcredits AS reserved_microcredits,
-			actual_amount_microcredits AS charged_microcredits,
+			funding_version, 0 AS reward_microcredits, actual_amount_microcredits AS charged_microcredits,
 			refunded_amount_microcredits AS refunded_microcredits, '' AS payment_provider_id`).
 		Where("billing_account_id = ?", model.PersonalCreditAccountID(userID))
 	switch entryType {
@@ -67,5 +71,59 @@ func (r *Repository) WalletHistory(userID string, entryType string, limit int, o
 	}
 	items := make([]WalletHistoryEntry, 0)
 	err := query.Order("created_at DESC, id DESC").Limit(limit).Offset(offset).Find(&items).Error
-	return items, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	byOrder := map[string]*WalletHistoryEntry{}
+	var ids []string
+	for i := range items {
+		item := &items[i]
+		switch item.Type {
+		case string(model.CreditLedgerPaymentTopup):
+			item.CreditsMicrocredits = item.AmountMicrocredits
+		case "billing":
+			if item.BillingStatus != model.BillingStatusSettled {
+				continue
+			}
+			item.CreditsMicrocredits = item.ChargedMicrocredits
+			if item.FundingVersion > 0 {
+				ids = append(ids, item.ID)
+				byOrder[item.ID] = item
+			}
+		case string(model.CreditLedgerConsume):
+			item.CreditsMicrocredits = -item.AmountMicrocredits
+		}
+	}
+	if len(ids) > 0 {
+		// Only settled grant shares reduce the ordinary amount. The account can
+		// also pay a supplement above the original reservation.
+		var shares []struct {
+			BillingOrderID, Kind string
+			SettledMicrocredits  int64
+		}
+		err = r.db.Table("billing_funding_allocations a").Select("a.billing_order_id, g.kind, a.settled_microcredits").
+			Joins("LEFT JOIN credit_grants g ON g.id=a.source_id AND g.user_id=?", userID).
+			Where("a.billing_order_id IN ? AND a.source_type='grant'", ids).Scan(&shares).Error
+		if err != nil {
+			return nil, 0, err
+		}
+		seen := map[string]bool{}
+		for _, share := range shares {
+			item := byOrder[share.BillingOrderID]
+			if item == nil || share.Kind == "" || share.SettledMicrocredits < 0 || share.SettledMicrocredits > item.CreditsMicrocredits {
+				return nil, 0, errFundingInconsistent
+			}
+			seen[item.ID] = true
+			item.CreditsMicrocredits -= share.SettledMicrocredits
+			if (model.CreditGrant{Kind: share.Kind}).IsReward() {
+				item.RewardMicrocredits += share.SettledMicrocredits
+			} else {
+				item.GiftMicrocredits += share.SettledMicrocredits
+			}
+		}
+		if len(seen) != len(ids) {
+			return nil, 0, errFundingInconsistent
+		}
+	}
+	return items, total, nil
 }

@@ -37,6 +37,8 @@ export type TopupProduct = {
     amountFen: number;
     currency: PaymentCurrency;
     creditsMicrocredits: number;
+    rewardMicrocredits?: number;
+    rewardDays?: number;
     storageBytes: number;
     storageDurationDays: number;
     enabled: boolean;
@@ -76,6 +78,8 @@ export type PaymentOrder = {
     chargeCurrency: string;
     exchangeRate?: string;
     creditsMicrocredits: number;
+    rewardMicrocredits?: number;
+    rewardDays?: number;
     storageBytes?: number;
     storageDurationDays?: number;
     status: PaymentOrderStatus;
@@ -194,7 +198,7 @@ export function listAdminTopupProducts() {
     return http.get<{ products: TopupProduct[] }>("/admin/payments/products");
 }
 
-export type TopupProductInput = Pick<TopupProduct, "name" | "kind" | "amountFen" | "currency" | "creditsMicrocredits" | "storageBytes" | "storageDurationDays" | "enabled" | "sortOrder" | "saleStrategy"> & {
+export type TopupProductInput = Pick<TopupProduct, "name" | "kind" | "amountFen" | "currency" | "creditsMicrocredits" | "rewardMicrocredits" | "rewardDays" | "storageBytes" | "storageDurationDays" | "enabled" | "sortOrder" | "saleStrategy"> & {
     description?: string;
     periodDays?: number;
     periodPurchaseLimit?: number;
@@ -311,4 +315,13 @@ async function downloadPaymentCSV(url: string, params: Record<string, string | u
         }
         throw error;
     }
+}
+
+export type RewardTier = { threshold: number; bonus: number };
+export type RewardPolicy = { version: number; enabled: boolean; tiers: RewardTier[]; effectiveFrom: string };
+export function getRewardPolicy() {
+    return http.get<RewardPolicy>("/admin/reward-policy");
+}
+export function updateRewardPolicy({ version, enabled, tiers }: RewardPolicy) {
+    return http.patch<RewardPolicy>("/admin/reward-policy", { version, enabled, tiers });
 }

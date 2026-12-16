@@ -84,7 +84,7 @@ func (r *Repository) UpdateTopupProduct(id string, build func(existing *model.To
 		return tx.Model(&model.TopupProduct{}).Where("id = ?", existing.ID).Updates(map[string]any{
 			"name": product.Name, "description": product.Description, "amount_fen": product.AmountFen, "currency": product.Currency,
 			"kind": product.Kind, "storage_bytes": product.StorageBytes, "storage_duration_days": product.StorageDurationDays,
-			"credits_microcredits": product.CreditsMicrocredits, "enabled": product.Enabled,
+			"credits_microcredits": product.CreditsMicrocredits, "reward_microcredits": product.RewardMicrocredits, "reward_days": product.RewardDays, "enabled": product.Enabled,
 			"sort_order": product.SortOrder, "sale_strategy": product.SaleStrategy,
 			"period_days": product.PeriodDays, "period_purchase_limit": product.PeriodPurchaseLimit,
 			"stock_total": product.StockTotal, "stock_remaining": product.StockRemaining,
@@ -138,7 +138,7 @@ func (r *Repository) CreatePaymentOrderWithProductReservation(order *model.Payme
 			return err
 		}
 		now := time.Now()
-		if !product.Enabled {
+		if !product.Enabled || product.RewardMicrocredits != order.RewardMicrocredits || product.RewardDays != order.RewardDays || (product.RewardMicrocredits > 0 && product.CreditsMicrocredits != order.CreditsMicrocredits) {
 			return ErrTopupUnavailable
 		}
 		if strategy == model.TopupSaleStrategyTimed && ((product.SaleStartAt != nil && now.Before(*product.SaleStartAt)) || (product.SaleEndAt != nil && !now.Before(*product.SaleEndAt))) {
@@ -417,9 +417,13 @@ func grantPaymentStorage(tx *gorm.DB, order *model.PaymentOrder, referenceKey st
 
 // creditPaymentTopup 写积分流水并入账；唯一 reference_key 是回调与查单并发时的最终防线。
 func creditPaymentTopup(tx *gorm.DB, order *model.PaymentOrder, referenceKey string, now time.Time) error {
+	principal := order.CreditsMicrocredits - order.RewardMicrocredits
+	if principal <= 0 || order.RewardMicrocredits < 0 {
+		return ErrPaymentOrderStateConflict
+	}
 	entry := model.CreditLedgerEntry{
 		ID: newRepositoryID(), UserID: order.UserID, Type: model.CreditLedgerPaymentTopup,
-		AmountMicrocredits: order.CreditsMicrocredits, PaymentOrderID: order.ID,
+		AmountMicrocredits: principal, PaymentOrderID: order.ID,
 		ReferenceKey: &referenceKey, Note: order.ProductName + " · 在线支付充值",
 	}
 	created := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "reference_key"}}, DoNothing: true}).Create(&entry)
@@ -437,9 +441,9 @@ func creditPaymentTopup(tx *gorm.DB, order *model.PaymentOrder, referenceKey str
 		return err
 	}
 	accountUpdate := tx.Model(&model.CreditAccount{}).
-		Where("user_id = ? AND available_microcredits <= ?", order.UserID, maxPaymentCreditBalance-order.CreditsMicrocredits).
+		Where("user_id = ? AND available_microcredits <= ?", order.UserID, maxPaymentCreditBalance-principal).
 		Updates(map[string]any{
-			"available_microcredits": gorm.Expr("available_microcredits + ?", order.CreditsMicrocredits),
+			"available_microcredits": gorm.Expr("available_microcredits + ?", principal),
 			"version":                gorm.Expr("version + 1"), "updated_at": now,
 		})
 	if accountUpdate.Error != nil {
@@ -451,8 +455,21 @@ func creditPaymentTopup(tx *gorm.DB, order *model.PaymentOrder, referenceKey str
 	if err := tx.First(&account, "user_id = ?", order.UserID).Error; err != nil {
 		return err
 	}
+	if order.RewardMicrocredits > 0 {
+		if order.RewardDays < 0 || order.RewardDays > 3650 {
+			return ErrPaymentOrderStateConflict
+		}
+		// Existing grant periods require a non-null upper bound.
+		end := time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+		if order.RewardDays > 0 {
+			end = now.UTC().AddDate(0, 0, order.RewardDays)
+		}
+		if err := createReward(tx, order.UserID, model.RewardTopup, order.ID, 0, now.UTC(), end, order.RewardMicrocredits); err != nil {
+			return err
+		}
+	}
 	return tx.Model(&entry).Updates(map[string]any{
-		"available_delta_microcredits": order.CreditsMicrocredits,
+		"available_delta_microcredits": principal,
 		"available_after_microcredits": account.AvailableMicrocredits,
 		"reserved_after_microcredits":  account.ReservedMicrocredits,
 	}).Error

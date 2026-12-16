@@ -1,3 +1,4 @@
+import type { RewardTier } from "./payments";
 import { http } from "@/services/api/request";
 import type { ModelTag } from "@/lib/model-tags";
 import type { AuthLoginMode } from "@/services/api/auth";
@@ -43,7 +44,8 @@ export type CreditLedgerEntry = {
     createdAt: string;
 };
 
-export type WalletBillingEntry = {
+type WalletSources = { creditsMicrocredits?: number; giftMicrocredits?: number; rewardMicrocredits?: number };
+export type WalletBillingEntry = WalletSources & {
     id: string;
     type: "billing";
     billingOrderId: string;
@@ -57,15 +59,17 @@ export type WalletBillingEntry = {
     createdAt: string;
 };
 
-export type WalletCreditEntry = Pick<CreditLedgerEntry, "id" | "type" | "amountMicrocredits" | "model" | "scene" | "note" | "createdAt"> & {
-    paymentProviderId?: string;
-    paymentProviderName?: string;
-};
+export type WalletCreditEntry = Pick<CreditLedgerEntry, "id" | "type" | "amountMicrocredits" | "model" | "scene" | "note" | "createdAt"> &
+    WalletSources & {
+        paymentProviderId?: string;
+        paymentProviderName?: string;
+    };
 
 export type WalletHistoryEntry = WalletBillingEntry | WalletCreditEntry;
 export type WalletHistoryType = "all" | "income" | "expenses" | "consume" | "refund";
 
 export type WalletSummary = {
+    rewards?: { tiers: RewardTier[]; spentMicrocredits: string; startsAt: string; endsAt: string };
     balance: CreditBalance;
     account: CreditAccount;
     entries: WalletHistoryEntry[];

@@ -1,9 +1,10 @@
+import { isReward } from "@/lib/credit-balance";
 import type { CreditBalance } from "@/services/api/wallet";
 import { modelOptionName, resolveModelChannel, selectableModelsByCapability, type AiConfig, type ModelCapability } from "@/stores/use-config-store";
 
 export function giftCreditModels(config: AiConfig, balance: CreditBalance | null, capability: ModelCapability, now = Date.now()): string[] {
     if (!balance) return [];
-    const grants = balance.grants.filter((grant) => BigInt(grant.available) > BigInt(0) && Date.parse(grant.starts_at) <= now && now < Date.parse(grant.expires_at));
+    const grants = balance.grants.filter((g) => !isReward(g.kind)).filter((grant) => BigInt(grant.available) > BigInt(0) && Date.parse(grant.starts_at) <= now && now < Date.parse(grant.expires_at));
     return selectableModelsByCapability(config, capability).filter((model) => {
         const channel = resolveModelChannel(config, model);
         const cost = channel.modelCosts?.find((item) => item.model === modelOptionName(model));

@@ -38,6 +38,14 @@ describe("wallet order history", () => {
         expect(free).not.toContain("待结算");
     });
 
+    test("shows actual sources and counts the top-up reward once", () => {
+        const mixed = renderToStaticMarkup(<WalletHistoryRow entry={{ ...settled, chargedMicrocredits: 6_000_000, creditsMicrocredits: 3_000_000, rewardMicrocredits: 2_000_000, giftMicrocredits: 1_000_000 }} />);
+        expect(mixed).toContain("普通积分 −3 · 奖励积分 −2 · 赠送积分 −1");
+        const topup = renderToStaticMarkup(<WalletHistoryRow entry={{ id: "p", type: "payment_topup", createdAt: settled.createdAt, amountMicrocredits: 100_000_000_000, creditsMicrocredits: 100_000_000_000, rewardMicrocredits: 10_000_000_000 }} />);
+        expect(topup).toContain("普通积分 +100,000 · 奖励积分 +10,000");
+        expect(topup).toContain("+110,000");
+    });
+
     test("shows supplemental charges without treating the reservation as final cost", () => {
         const html = renderToStaticMarkup(<WalletHistoryRow entry={{ ...settled, reservedMicrocredits: 10, chargedMicrocredits: 25, refundedMicrocredits: 0 }} />);
         expect(html).toContain("实际消耗 0.000025 积分");

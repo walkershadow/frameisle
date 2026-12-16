@@ -17,7 +17,7 @@ import (
 func Models() []any {
 	return append(teamModels(), []any{
 		&model.ExternalAPIKey{}, &model.ExternalRequest{},
-		&model.DailyGrantPolicy{}, &model.CreditGrant{}, &model.BillingFundingAllocation{},
+		&model.RewardPolicy{}, &model.DailyGrantPolicy{}, &model.CreditGrant{}, &model.BillingFundingAllocation{},
 		&model.BalanceMigration{}, &model.BalanceMigrationEligibility{},
 		&model.BalanceMigrationHandoff{}, &model.BalanceMigrationPeerNonce{},
 		&model.ChannelWebsite{},

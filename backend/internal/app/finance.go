@@ -33,6 +33,7 @@ type WalletSummary struct {
 }
 
 type WalletHistorySummary struct {
+	Rewards *model.RewardProgress           `json:"rewards,omitempty"`
 	Balance *repository.CreditBalance       `json:"balance"`
 	Account model.CreditAccount             `json:"account"`
 	Entries []repository.WalletHistoryEntry `json:"entries"`
@@ -167,7 +168,11 @@ func (s *Service) Wallet(user *model.User, entryType string, page int, limit int
 	if err != nil {
 		return nil, err
 	}
-	return &WalletHistorySummary{Balance: balance, Account: *account, Entries: entries, Total: total, Page: page, Limit: limit, Policy: policy}, nil
+	progress, err := s.repo.MonthlyRewards(user.ID, balance.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	return &WalletHistorySummary{Rewards: progress, Balance: balance, Account: *account, Entries: entries, Total: total, Page: page, Limit: limit, Policy: policy}, nil
 }
 
 func (s *Service) RedeemCredits(user *model.User, code string, redeemedIP string) (*model.CreditAccount, error) {

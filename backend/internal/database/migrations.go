@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 122
+const CurrentSchemaVersion int64 = 123
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -444,6 +444,18 @@ var schemaMigrations = []migration{
 			}
 		}
 		return nil
+	}},
+	{version: 123, name: "wallet_rewards", checksum: "sha256:wallet-rewards-v123", apply: func(tx *gorm.DB) error {
+		for _, table := range []any{&model.TopupProduct{}, &model.PaymentOrder{}} {
+			for _, field := range []string{"RewardMicrocredits", "RewardDays"} {
+				if !tx.Migrator().HasColumn(table, field) {
+					if err := tx.Migrator().AddColumn(table, field); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return tx.AutoMigrate(&model.RewardPolicy{})
 	}},
 }
 

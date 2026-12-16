@@ -1,3 +1,4 @@
+import { rewardLabel } from "@/lib/payment-order-grant";
 import { Button, Skeleton } from "antd";
 import { Check, CircleAlert, Coins, FolderOpen, HardDrive } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -37,7 +38,7 @@ function productAvailability(product: TopupProduct) {
     return "";
 }
 
-/** 选中商品的权益摘要，结算栏与卡片共用。 */
+/** 商品总权益已含奖励，拆分只用于说明。 */
 export function topupProductValue(product: TopupProduct) {
     return product.kind === "storage" ? `+${formatStorageCapacity(product.storageBytes)}` : translate("account.wallet.topup.creditsValue", { amount: formatCredits(product.creditsMicrocredits, 6) });
 }
@@ -61,7 +62,15 @@ function ProductCard({ product, selected, onSelect }: { product: TopupProduct; s
                 <span className="wallet-topup-card-name">{product.name}</span>
                 {selected ? <Check className="wallet-topup-card-check" aria-hidden="true" /> : null}
             </span>
-            <span className="wallet-topup-card-value">{topupProductValue(product)}</span>
+            <span className="wallet-topup-card-value">
+                {topupProductValue(product)}
+                {product.kind === "credits" && !!product.rewardMicrocredits && (
+                    <small className="wallet-topup-card-breakdown">
+                        {translate("giftCredits.packageSplit", { split: rewardLabel(product) })}
+                        <span>{translate("giftCredits.allModelsScope")}</span>
+                    </small>
+                )}
+            </span>
             <span className="wallet-topup-card-foot">
                 <span className="wallet-topup-card-meta">
                     {product.kind === "storage" ? <span className="wallet-topup-chip">{formatStorageDuration(product.storageDurationDays)}</span> : null}
@@ -246,7 +255,7 @@ export function WalletTopupPanel({
                                 <span>
                                     <strong>{selectedProduct.name}</strong>
                                     <small>
-                                        {topupProductValue(selectedProduct)}
+                                        {selectedProduct.rewardMicrocredits ? rewardLabel(selectedProduct) : topupProductValue(selectedProduct)}
                                         {selectedProduct.kind === "storage" ? ` · ${formatStorageDuration(selectedProduct.storageDurationDays)}` : ""}
                                     </small>
                                 </span>

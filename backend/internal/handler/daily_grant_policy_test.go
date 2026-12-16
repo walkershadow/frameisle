@@ -63,6 +63,26 @@ func TestDailyGrantPolicyAndWalletHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	adminCookie := "other-session.other"
+	t.Run("RewardPolicy", func(t *testing.T) {
+		path := "/api/admin/reward-policy"
+		body := `{"version":0,"enabled":true,"tiers":[{"threshold":300000,"bonus":30000}]}`
+		for _, tc := range []struct {
+			method, cookie, body string
+			code                 int
+		}{
+			{"GET", "", "", 401}, {"GET", cookie, "", 403}, {"PATCH", cookie, body, 403}, {"GET", adminCookie, "", 200},
+			{"PATCH", adminCookie, strings.Replace(body, "300000", "1", 1), 400},
+			{"PATCH", adminCookie, body, 200}, {"PATCH", adminCookie, body, 409},
+			{"PATCH", adminCookie, `{"version":1,"enabled":false,"tiers":[{"threshold":1,"bonus":1}]}`, 200},
+		} {
+			if rec := request(tc.method, path, tc.body, tc.cookie, ""); rec.Code != tc.code {
+				t.Fatalf("expected %d got %d %s", tc.code, rec.Code, rec.Body.String())
+			}
+		}
+		if rec := request("GET", "/api/wallet", "", adminCookie, ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"threshold":300000`) {
+			t.Fatalf("current month changed: %s", rec.Body.String())
+		}
+	})
 	if rec := request("PATCH", "/api/admin/daily-grant-policy", `{"timezone":"UTC"}`, adminCookie, ""); rec.Code != 400 {
 		t.Fatalf("missing required fields: %d", rec.Code)
 	}

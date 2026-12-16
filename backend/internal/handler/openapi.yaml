@@ -556,6 +556,43 @@ paths:
                       balance: { $ref: "#/paths/~1external~1balance/get/responses/200/content/application~1json/schema" }
         "401": { description: 未登录 }
         "403": { description: 积分功能关闭 }
+  /admin/reward-policy:
+    get:
+      tags: [integration]
+      summary: 管理员读取最新月度返赠配置（默认关闭）
+      responses:
+        "200": { description: data 包含 version、enabled、tiers、effectiveFrom }
+        "401": { description: 未登录 }
+        "403": { description: 非管理员 }
+    patch:
+      tags: [integration]
+      summary: 管理员保存返赠规则，活动期间改动下月生效
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, enabled, tiers]
+              properties:
+                version: { type: integer, minimum: 0 }
+                enabled: { type: boolean }
+                tiers:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [threshold, bonus]
+                    properties:
+                      threshold: { type: integer, minimum: 1, maximum: 1000000000 }
+                      bonus: { type: integer, minimum: 1, maximum: 1000000000 }
+      responses:
+        "200": { description: 新版本和 UTC 生效时间 }
+        "400": { description: 档位无效 }
+        "401": { description: 未登录 }
+        "403": { description: 非管理员 }
+        "409": { description: 版本冲突 }
   /admin/daily-grant-policy:
     get:
       tags: [integration]

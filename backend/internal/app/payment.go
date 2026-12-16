@@ -71,6 +71,8 @@ type TopupProductRequest struct {
 	// Currency 为空时使用后台默认充值货币。
 	Currency            string                  `json:"currency"`
 	CreditsMicrocredits int64                   `json:"creditsMicrocredits"`
+	RewardMicrocredits  int64                   `json:"rewardMicrocredits"`
+	RewardDays          int                     `json:"rewardDays"`
 	StorageBytes        int64                   `json:"storageBytes"`
 	StorageDurationDays int                     `json:"storageDurationDays"`
 	Enabled             bool                    `json:"enabled"`
@@ -113,6 +115,8 @@ type PaymentOrderView struct {
 	ChargeCurrency      string                   `json:"chargeCurrency"`
 	ExchangeRate        string                   `json:"exchangeRate,omitempty"`
 	CreditsMicrocredits int64                    `json:"creditsMicrocredits"`
+	RewardMicrocredits  int64                    `json:"rewardMicrocredits"`
+	RewardDays          int                      `json:"rewardDays"`
 	StorageBytes        int64                    `json:"storageBytes,omitempty"`
 	StorageDurationDays int                      `json:"storageDurationDays,omitempty"`
 	Status              model.PaymentOrderStatus `json:"status"`
@@ -235,7 +239,7 @@ func (s *Service) CreatePaymentOrder(ctx context.Context, actor *model.User, req
 		ProductID: product.ID, ProductName: product.Name, ProductKind: topupProductKind(product.Kind),
 		StorageBytes: product.StorageBytes, StorageDurationDays: product.StorageDurationDays, ProviderID: provider.Descriptor().ID,
 		PluginID: provider.Descriptor().PluginID, PluginVersion: provider.Descriptor().PluginVersion, ProviderConfigID: config.ID, ProviderConfigVersion: config.Version,
-		AmountFen: product.AmountFen, Currency: productCurrency, CreditsMicrocredits: product.CreditsMicrocredits,
+		AmountFen: product.AmountFen, Currency: productCurrency, CreditsMicrocredits: product.CreditsMicrocredits, RewardMicrocredits: product.RewardMicrocredits, RewardDays: product.RewardDays,
 		ChargeAmountFen: chargeAmount, ChargeCurrency: options.SettlementCurrency, ExchangeRateMicros: appliedRate, PaymentMethod: method,
 		Status: model.PaymentOrderCreated, CheckoutMode: provider.Descriptor().CheckoutMode,
 		ExpiresAt: now.Add(time.Duration(config.CloseAfterMinutes) * time.Minute),
@@ -696,7 +700,7 @@ func paymentOrderView(order model.PaymentOrder) PaymentOrderView {
 		ProductKind: topupProductKind(order.ProductKind), StorageBytes: order.StorageBytes, StorageDurationDays: order.StorageDurationDays,
 		ProviderID: order.ProviderID, PaymentMethod: order.PaymentMethod, AmountFen: order.AmountFen, Currency: order.Currency,
 		ChargeAmountFen: order.ChargeAmountFen, ChargeCurrency: order.ChargeCurrency, ExchangeRate: formatPaymentRate(order.ExchangeRateMicros),
-		CreditsMicrocredits: order.CreditsMicrocredits, Status: order.Status, ProviderStatus: order.ProviderStatus,
+		CreditsMicrocredits: order.CreditsMicrocredits, RewardMicrocredits: order.RewardMicrocredits, RewardDays: order.RewardDays, Status: order.Status, ProviderStatus: order.ProviderStatus,
 		ProviderTradeNo: providerTradeNo, Checkout: checkout, ExpiresAt: order.ExpiresAt,
 		ProviderPaidAt: order.ProviderPaidAt, CreditedAt: order.CreditedAt, ClosedAt: order.ClosedAt,
 		CreatedAt: order.CreatedAt, UpdatedAt: order.UpdatedAt,

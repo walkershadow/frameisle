@@ -2,7 +2,6 @@ import { translate as translateStudio } from "@/i18n";
 import { ChevronRight, Coins, PanelLeftClose, PanelLeftOpen, UserPlus } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { currentLocale } from "@/i18n";
 
 import { TopbarFeedbackButton } from "@/components/feedback/topbar-feedback-button";
 import { SystemAnnouncementCenter } from "@/components/layout/system-announcement-center";
@@ -15,7 +14,7 @@ import { useThemeStore } from "@/stores/use-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
-import { formatMicrocreditsExact } from "@/lib/credit-balance";
+import { groupedMicrocredits, splitGrants } from "@/lib/credit-balance";
 import { useSpaceCreditOverview } from "@/hooks/use-space-credit-overview";
 import { openWorkspaceWallet } from "@/lib/workspace-wallet";
 import { workspacePageTitleKey } from "@/lib/workspace-page-title";
@@ -35,7 +34,9 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const { pathname } = useLocation();
     const teamId = teamIdFromPath(pathname);
     const { availableMicrocredits, balance: creditBalance } = useWalletBalance(user?.id, creditsEnabled && !teamsEnabled);
-    const gift = creditBalance ? formatMicrocreditsExact(creditBalance.restricted.available) : "0";
+    const buckets = splitGrants(creditBalance);
+    const gift = groupedMicrocredits(String(buckets.gift.available));
+    const rewards = groupedMicrocredits(String(buckets.rewards.available));
     const overview = useSpaceCreditOverview();
     const data = overview.isError ? undefined : overview.data;
     const scopedCredit = data?.spaces.find((space) => space.teamId === teamId);
@@ -46,7 +47,8 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
     const spaceLabel = translateStudio("studio.viewSpaceCredits", { label: [spaceTitle, spaceBalance, teamTotal].filter(Boolean).join(" ") });
     const sectionKey = workspacePageTitleKey(pathname);
     const pageTitle = teamId ? scopedCredit?.name || translateStudio("studioCopy.s2714df648cbd") : pathname === "/teams" ? translateStudio("studioCopy.s10aa79dff193") : sectionKey ? t(sectionKey) : brandName;
-    const balance = availableMicrocredits === null ? "--" : (availableMicrocredits / 1_000_000).toLocaleString(currentLocale(), { maximumFractionDigits: 2 });
+    const balance = availableMicrocredits === null ? "--" : groupedMicrocredits(String(availableMicrocredits));
+    const balanceHint = [`Credits ${balance}`, buckets.rewards.available > BigInt(0) && `Rewards ${rewards}`, buckets.gift.available > BigInt(0) && `Gift ${gift}`].filter(Boolean).join(" · ");
 
     return (
         <header className="app-workspace-topbar">
@@ -74,11 +76,12 @@ export function WorkspaceTopBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen:
                                 {teamTotal && <small>{teamTotal}</small>}
                             </button>
                         ) : (
-                            <button type="button" className="app-workspace-topbar-credit-pill" aria-label={t("giftCredits.balanceHint", { balance, gift })} title={t("giftCredits.balanceHint", { balance, gift })} onClick={() => openWorkspaceWallet()}>
+                            <button type="button" className="app-workspace-topbar-credit-pill" aria-label={balanceHint} title={balanceHint} onClick={() => openWorkspaceWallet()}>
                                 <BalanceMark aria-hidden />
-                                <span>{t("shell.credits")}</span>
+                                <span>Credits</span>
                                 <strong>{balance}</strong>
-                                {gift !== "0" ? <span className="font-medium text-primary">{t("giftCredits.bonus", { amount: gift })}</span> : null}
+                                {buckets.rewards.available > BigInt(0) && <span className="font-medium">Rewards {rewards}</span>}
+                                {buckets.gift.available > BigInt(0) && <span className="font-medium text-primary">Gift {gift}</span>}
                             </button>
                         )}
                         {teamsEnabled && teamId ? (

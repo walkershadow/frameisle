@@ -1,3 +1,4 @@
+import { isReward } from "@/lib/credit-balance";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -20,6 +21,7 @@ export function CreationGiftTrial({ config, balance, onSelect }: { config: AiCon
     const [checking, setChecking] = useState(true);
     const shown = useRef(false);
     const amount = balance.grants
+        .filter((g) => !isReward(g.kind))
         .filter(
             (grant) =>
                 (!grant.scope.capabilities.length || grant.scope.capabilities.includes("video")) &&
@@ -65,6 +67,7 @@ export function CreationGiftTrial({ config, balance, onSelect }: { config: AiCon
                     if (controller.signal.aborted) return;
                     const id = resolveModelChannel(config, model).modelCosts?.find((cost) => cost.model === modelOptionName(model))?.channelModelId;
                     const available = balance.grants
+                        .filter((g) => !isReward(g.kind))
                         .filter(
                             (grant) =>
                                 Date.parse(grant.starts_at) <= Date.now() &&

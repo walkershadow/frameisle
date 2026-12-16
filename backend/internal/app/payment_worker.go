@@ -44,6 +44,21 @@ func (s *Service) startPaymentWorker(ctx context.Context) {
 		}
 	})
 	s.runWorkerLoop(func(ctx context.Context) {
+		// Allow in-flight settlements at the UTC boundary to commit before closing.
+		var settledMonth string
+		settleRewards := func() {
+			now := time.Now().UTC()
+			month := now.Format("2006-01")
+			if month == settledMonth || (now.Day() == 1 && now.Hour() == 0 && now.Minute() < 5) {
+				return
+			}
+			if err := s.repo.SettleMonthlyRewards(now); err != nil {
+				log.Printf("monthly rewards: %v", err)
+				return
+			}
+			settledMonth = month
+		}
+		settleRewards()
 		s.maybeRunDailyPaymentReconciliation(ctx)
 		reconciliationTicker := time.NewTicker(30 * time.Minute)
 		defer reconciliationTicker.Stop()
@@ -52,6 +67,7 @@ func (s *Service) startPaymentWorker(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-reconciliationTicker.C:
+				settleRewards()
 				s.maybeRunDailyPaymentReconciliation(ctx)
 			}
 		}

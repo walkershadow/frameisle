@@ -6,6 +6,14 @@ description: 信封、错误码与 OpenAPI
 
 # HTTP API 合同
 
+## 充值赠送和月度返赠
+
+钱包记录中，已结算消费按实际来源返回 `creditsMicrocredits`、`rewardMicrocredits`、`giftMicrocredits`，零金额可省略，合计为实扣总额。充值记录的 `amountMicrocredits` 保持普通积分流水口径，另附订单快照中的奖励，展示总额时相加一次。退款和冻结不显示为消费。
+
+- 管理员使用 `POST /api/admin/payments/products` 或 `PUT /api/admin/payments/products/:id` 保存商品。积分商品的 `creditsMicrocredits` 为总额，内含 `rewardMicrocredits` 奖励，须小于总额。启用时 `rewardDays` 默认为 0（永久），也可指定 1–3650 天，关闭时两项均为 0。前台商品和订单返回相同的拆分字段。以每美元 100 积分为例，1,000 美元套餐配置总额 110,000 积分、奖励 10,000 积分。
+- 管理员 `GET /api/admin/reward-policy` 读取最新版本，`PATCH` 提交 `version`、`enabled`、`tiers`。每档的 `threshold` 和 `bonus` 为递增正整数积分，奖励不超过门槛。支持 1–20 档。版本过期返回 409。默认关闭，预填 300,000 返 30,000 和 500,000 返 50,000。启用立即生效，活动期间修改或关闭于下一 UTC 月生效，达到门槛只返最高一档。
+- `GET /api/wallet` 在活动期间附带 `rewards`，含 `tiers`、微积分字符串 `spentMicrocredits`、`startsAt` 和 `endsAt`。余额的 `restricted` 继续表示受限合计。展示时从 `balance.grants` 按种类分成 Gift 和 Rewards，后者包含 `reward_topup` 和 `reward_monthly`，不可重复叠加受限合计。
+
 ## 生成准入余额不足
 
 任务创建、重试和生成预授权余额不足返回 HTTP 403、业务码 40301、reason `quota_exceeded`。

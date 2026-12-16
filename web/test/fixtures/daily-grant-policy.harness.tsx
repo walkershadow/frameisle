@@ -141,3 +141,30 @@ test("selected model shows its exact key while saving its stable ID", async () =
     await submit();
     expect(patch.mock.calls[0][1]).toMatchObject({ modelIds: ["MODEL_1"], enabled: false });
 });
+
+test("monthly rewards form saves the displayed tiers and current version", async () => {
+    const { RewardSettings } = await import("../../src/pages/admin/payments/reward-settings");
+    const data = {
+        version: 3,
+        enabled: false,
+        tiers: [
+            { threshold: 300000, bonus: 30000 },
+            { threshold: 500000, bonus: 50000 },
+        ],
+        effectiveFrom: "2026-12-01T00:00:00Z",
+    };
+    get.mockResolvedValue(data);
+    patch.mockResolvedValue({ ...data, enabled: true, version: 4 });
+    await act(async () =>
+        root.render(
+            <App>
+                <RewardSettings />
+            </App>,
+        ),
+    );
+    await settle();
+    await act(async () => host.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+    await submit();
+    expect(patch.mock.calls[0]).toEqual(["/admin/reward-policy", { version: 3, enabled: true, tiers: data.tiers }]);
+    expect(host.textContent).toContain("v4");
+});

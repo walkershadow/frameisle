@@ -34,6 +34,9 @@ func expireCreditGrants(tx *gorm.DB, userID string, now time.Time) ([]model.Cred
 	// Compare instants in Go; SQLite textual timezone offsets do not sort by instant.
 	sort.Slice(grants, func(i, j int) bool {
 		if grants[i].PeriodEnd.Equal(grants[j].PeriodEnd) {
+			if grants[i].IsReward() != grants[j].IsReward() {
+				return !grants[i].IsReward()
+			}
 			return grants[i].ID < grants[j].ID
 		}
 		return grants[i].PeriodEnd.Before(grants[j].PeriodEnd)
@@ -152,6 +155,9 @@ func settleGrantFunding(tx *gorm.DB, order model.BillingOrder, actual int64) (*f
 		ga, gb := byID[a.SourceID], byID[b.SourceID]
 		if !ga.PeriodEnd.Equal(gb.PeriodEnd) {
 			return ga.PeriodEnd.Before(gb.PeriodEnd)
+		}
+		if ga.IsReward() != gb.IsReward() {
+			return !ga.IsReward()
 		}
 		return a.SourceID < b.SourceID
 	})

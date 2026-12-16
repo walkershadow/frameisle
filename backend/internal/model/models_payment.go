@@ -62,6 +62,8 @@ type TopupProduct struct {
 	// （为空时取后台默认充值货币，默认 USD），不依赖列默认值。
 	Currency            string `json:"currency" gorm:"size:8;not null;default:CNY"`
 	CreditsMicrocredits int64  `json:"creditsMicrocredits"`
+	RewardMicrocredits  int64  `json:"rewardMicrocredits" gorm:"not null;default:0"`
+	RewardDays          int    `json:"rewardDays" gorm:"not null;default:0"`
 	// StorageBytes / StorageDurationDays 只对 storage 商品有效；天数为 0 表示永久扩容。
 	StorageBytes        int64             `json:"storageBytes" gorm:"not null;default:0"`
 	StorageDurationDays int               `json:"storageDurationDays" gorm:"not null;default:0"`
@@ -127,6 +129,8 @@ type PaymentOrder struct {
 	ExchangeRateMicros  int64              `json:"exchangeRateMicros" gorm:"not null;default:0"`
 	PaymentMethod       string             `json:"paymentMethod" gorm:"size:40;not null;default:''"`
 	CreditsMicrocredits int64              `json:"creditsMicrocredits"`
+	RewardMicrocredits  int64              `json:"rewardMicrocredits" gorm:"not null;default:0"`
+	RewardDays          int                `json:"rewardDays" gorm:"not null;default:0"`
 	Status              PaymentOrderStatus `json:"status" gorm:"size:24;index;index:idx_payment_order_status_expiry,priority:1"`
 	ProviderTradeNo     *string            `json:"providerTradeNo,omitempty" gorm:"size:96;uniqueIndex:idx_payment_provider_trade,priority:2"`
 	ProviderStatus      string             `json:"providerStatus,omitempty" gorm:"size:40;index"`

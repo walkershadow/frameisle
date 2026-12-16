@@ -81,3 +81,11 @@ test("default prefers gift, falls back to wb-seedance-2-fast, preserves a user's
     expect(defaultGiftModel({ ...config, channels: [] }, "video", [])).toBe("");
     expect(normalizeCreationComposerPreferences({ video: { model: "system::paid-video", seconds: "5" } }).video).toEqual({ model: "system::paid-video", seconds: "5" });
 });
+
+test("Rewards do not activate the Gift trial or model filter", () => {
+    const rewards = structuredClone(balance);
+    for (const kind of ["reward_monthly", "reward_topup"]) {
+        rewards.grants[0].kind = kind;
+        expect(giftCreditModels(config, rewards, "video", now)).toEqual([]);
+    }
+});

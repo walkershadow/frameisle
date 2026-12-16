@@ -9,7 +9,7 @@ import { WalletTopupPanel, type TopupCategory } from "@/components/layout/worksp
 import { WalletHistoryRow } from "@/components/layout/workspace-wallet-history-row";
 import { WalletCreditBreakdown } from "@/components/layout/wallet-credit-breakdown";
 import { BalanceMigrationPanel } from "@/components/layout/balance-migration-panel";
-import { formatMicrocreditsExact } from "@/lib/credit-balance";
+import { groupedMicrocredits } from "@/lib/credit-balance";
 import { usePaymentOrderFlow } from "@/components/payment/use-payment-order-flow";
 import { PaymentOrdersPanel, paymentOrdersQueryKey } from "@/components/payment/payment-orders-panel";
 import { AppModal } from "@/components/ui/product/app-modal";
@@ -277,12 +277,12 @@ export function WorkspaceWalletModal({
                         <div className="workspace-wallet-stats">
                             {creditsEnabled ? (
                                 <div className="workspace-wallet-balance">
-                                    <span>{t("creditBalance.ordinary")}</span>
-                                    <strong>{wallet ? formatMicrocreditsExact(wallet.balance.ordinary.available) : "--"}</strong>
-                                    <small>{t("account.wallet.reserved", { amount: wallet ? formatMicrocreditsExact(wallet.balance.ordinary.reserved) : "--" })}</small>
+                                    <span>{t("giftCredits.credits")}</span>
+                                    <strong>{wallet ? groupedMicrocredits(wallet.balance.ordinary.available) : "--"}</strong>
+                                    <small>{t("account.wallet.reserved", { amount: wallet ? groupedMicrocredits(wallet.balance.ordinary.reserved) : "--" })}</small>
                                     {account && ((account.imageAvailableMicrocredits || 0) > 0 || (account.videoAvailableMicrocredits || 0) > 0) ? (
                                         <small>
-                                            {t("studio.imagePool")} {formatMicrocreditsExact(String(account.imageAvailableMicrocredits || 0))} · {t("studio.videoPool")} {formatMicrocreditsExact(String(account.videoAvailableMicrocredits || 0))}
+                                            {t("studio.imagePool")} {groupedMicrocredits(String(account.imageAvailableMicrocredits || 0))} · {t("studio.videoPool")} {groupedMicrocredits(String(account.videoAvailableMicrocredits || 0))}
                                         </small>
                                     ) : null}
                                 </div>
@@ -308,7 +308,7 @@ export function WorkspaceWalletModal({
                         </div>
                     </header>
 
-                    {creditsEnabled && wallet ? <WalletCreditBreakdown balance={wallet.balance} /> : null}
+                    {creditsEnabled && wallet ? <WalletCreditBreakdown balance={wallet.balance} progress={wallet.rewards} /> : null}
                     {open && creditsEnabled ? <BalanceMigrationPanel onChanged={() => reloadWallet()} /> : null}
                     {creditsEnabled && walletError && activeTab !== "income" && activeTab !== "history" ? (
                         <p role="alert" className="px-6 pb-3">
