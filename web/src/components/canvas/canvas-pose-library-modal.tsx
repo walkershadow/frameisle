@@ -171,7 +171,7 @@ export function CanvasPoseLibraryModal({ open, onClose, onInsert, onGallery }: {
                             )}
                             {onGallery && (
                                 <Button disabled={inserting} onClick={onGallery}>
-                                    查看在线参考
+                                    {translateStudio("gallery.online")}
                                 </Button>
                             )}
                         </div>
@@ -377,7 +377,7 @@ function PoseSideGroup({ label, allLabel, allCount, facets, value, onChange, onG
             ))}
             {onGallery && (
                 <button type="button" className="pose-side-item" aria-haspopup="dialog" onClick={onGallery}>
-                    更多姿势
+                    {translateStudio("gallery.more")}
                 </button>
             )}
         </div>

@@ -1760,7 +1760,7 @@ export default function CreatePage() {
                         )
                     }
                     quick={(images, recipe) => {
-                        if (images.length > maxReferences) throw Error("当前模型参考图数量不足");
+                        if (images.length > maxReferences) throw Error(translateStudio("gallery.limit", { limit: maxReferences }));
                         const next = images.map(({ title, uploaded }) => {
                             addAsset(creationImageAsset({ title, uploaded, metadata: { source: "reference-gallery" } }));
                             return creationAttachmentFromImage({ name: title, type: uploaded.mimeType }, uploaded);

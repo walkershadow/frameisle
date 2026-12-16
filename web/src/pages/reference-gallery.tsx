@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ReferenceGallery } from "@/components/reference-gallery";
@@ -5,15 +6,15 @@ import { galleryOrigin, receiveRecipe, stageRecipe } from "@/lib/reference-galle
 
 export function GalleryReceiver() {
     const navigate = useNavigate();
-    const [status, setStatus] = useState("正在接收搭配…");
+    const [status, setStatus] = useState(translate("gallery.receiving"));
     useEffect(() => {
         const source = window.opener;
         if (!source) {
-            setStatus("连接已断开，请从图库重新发送搭配。");
+            setStatus(translate("gallery.disconnected"));
             return;
         }
         let accepted = false;
-        const timeout = setTimeout(() => setStatus("未收到搭配，请回到图库重试。"), 15000);
+        const timeout = setTimeout(() => setStatus(translate("gallery.timeout")), 15000);
         function listen(event: MessageEvent) {
             if (accepted) return;
             try {
@@ -25,7 +26,7 @@ export function GalleryReceiver() {
                 navigate("/gallery?promo=ai-girls-gallery&ticket=" + key, { replace: true });
             } catch (err) {
                 clearTimeout(timeout);
-                setStatus(err instanceof Error ? err.message : "接收搭配失败");
+                setStatus(err instanceof Error ? err.message : translate("gallery.failed"));
             }
         }
         window.addEventListener("message", listen);
@@ -38,7 +39,7 @@ export function GalleryReceiver() {
     return (
         <main className="grid min-h-screen place-content-center gap-5 text-center">
             <p>{status}</p>
-            <Link to="/gallery">打开灵感图库</Link>
+            <Link to="/gallery">{translate("gallery.open")}</Link>
         </main>
     );
 }

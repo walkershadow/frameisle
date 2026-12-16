@@ -2,6 +2,7 @@ import { translate as translateStudio } from "@/i18n";
 import { App, Button, Dropdown, Popconfirm } from "antd";
 import { useTranslation } from "react-i18next";
 import { AppModal } from "@/components/ui/product/app-modal";
+import { ReferenceGallery } from "@/components/reference-gallery";
 import { Check, ChevronDown, FileText, FolderOpen, HardDrive, Image as ImageIcon, Info, LibraryBig, LoaderCircle, Music2, Puzzle, RotateCcw, Search, Trash2, Upload, UserRound, Video, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -232,6 +233,8 @@ export function AssetLibraryPickerModal({
     const [keyword, setKeyword] = useState("");
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [uploadedItems, setUploadedItems] = useState<AssetLibraryPickerItem[]>([]);
+    const [galleryOpen, setGalleryOpen] = useState(false);
+    const canPickGallery = remoteLibrary && acceptRemoteItems && !workspaceTeamId && !projectId && (remoteKind ? remoteKind === "image" : mediaKinds.includes("image"));
     const [working, setWorking] = useState(false);
     const [uploadingCount, setUploadingCount] = useState(0);
     const [error, setError] = useState("");
@@ -417,6 +420,7 @@ export function AssetLibraryPickerModal({
         setSource("local");
         setKeyword("");
         setUploadedItems([]);
+        setGalleryOpen(false);
         pickedRemoteRef.current.clear();
         const selectableIds = new Set(itemsRef.current.filter((item) => !item.disabledReason).map((item) => item.id));
         setSelected(new Set(Array.from(initialSelectedIdsRef.current || []).filter((id) => selectableIds.has(id))));
@@ -709,10 +713,10 @@ export function AssetLibraryPickerModal({
                                 ) : null}
                             </div>
                         ) : null}
-                        {onGallery && (
-                            <button type="button" disabled={working} className="asset-picker-source-tab mb-3 w-full" aria-haspopup="dialog" onClick={onGallery}>
+                        {(onGallery || canPickGallery) && (
+                            <button type="button" disabled={working} className="asset-picker-source-tab mb-3 w-full" aria-haspopup="dialog" onClick={onGallery ?? (() => setGalleryOpen(true))}>
                                 <ImageIcon aria-hidden="true" />
-                                <span>灵感图库</span>
+                                <span>{translateStudio("gallery.title")}</span>
                             </button>
                         )}
                         {mediaKindOptions.length > 1 && !isRecycleBin ? (
@@ -933,6 +937,27 @@ export function AssetLibraryPickerModal({
                     </div>
                 </footer>
             </div>
+            {open && galleryOpen && canPickGallery && (
+                <ReferenceGallery
+                    limit={multiple ? undefined : 1}
+                    onClose={() => setGalleryOpen(false)}
+                    onAssetsAdded={(ids) => {
+                        const assets = new Map(useAssetStore.getState().assets.map((asset) => [asset.id, asset]));
+                        const imported = ids.flatMap((id) => {
+                            const asset = assets.get(id);
+                            return asset ? [remoteAssetToPickerItem(asset, undefined, acceptRemoteItems, remoteItemDisabledReason?.(asset))] : [];
+                        });
+                        selectSource("local");
+                        setMediaKind("all");
+                        setKeyword("");
+                        setUploadedItems((current) => [...current, ...imported]);
+                        const reason = imported.find((item) => item.disabledReason)?.disabledReason;
+                        if (reason) setError(reason);
+                        const enabled = imported.filter((item) => !item.disabledReason).map((item) => item.id);
+                        if (enabled.length) setSelected((current) => new Set(multiple ? [...current, ...enabled] : enabled.slice(0, 1)));
+                    }}
+                />
+            )}
         </AppModal>
     );
 }

@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import { createCanvasNode } from "@/lib/canvas/canvas-project-domain";
 import { imageMetadata } from "@/lib/canvas/canvas-generation-task-sync";
 import { bindingForNode, generationSpecMetadata, readNodeGenerationSpec } from "@/lib/canvas/generation-contract";
@@ -7,7 +8,7 @@ import type { Recipe } from "@/lib/reference-gallery";
 import { CanvasNodeType, type CanvasNodeData, type Position } from "@/types/canvas";
 
 export function galleryWorkflow(images: GalleryImage[], recipe: Recipe, center: Position, action: "images" | "workflow" | "connect", existing?: CanvasNodeData) {
-    if (action === "connect" && (!existing || existing.type !== CanvasNodeType.Image || existing.metadata?.locked)) throw Error("请选择可编辑的图片节点");
+    if (action === "connect" && (!existing || existing.type !== CanvasNodeType.Image || existing.metadata?.locked)) throw Error(translate("gallery.editable"));
     const target =
         action === "connect"
             ? existing
@@ -16,7 +17,7 @@ export function galleryWorkflow(images: GalleryImage[], recipe: Recipe, center: 
               : undefined;
     if (target && action === "workflow" && recipe.aspect) {
         const size = imageNodeSizeFromRatio(recipe.aspect);
-        if (!size) throw Error("无法识别搭配画幅");
+        if (!size) throw Error(translate("gallery.ratio"));
         target.position = { x: target.position.x + (target.width - size.width) / 2, y: target.position.y + (target.height - size.height) / 2 };
         Object.assign(target, size);
     }

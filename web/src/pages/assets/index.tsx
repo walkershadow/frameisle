@@ -727,7 +727,7 @@ export default function AssetsPage() {
                             {viewMode === "trash" ? <p>{t("library.assets.page.trashDescription")}</p> : null}
                         </div>
                         <div className="assets-header-action-buttons">
-                            <Button onClick={() => setGalleryOpen(true)}>灵感图库</Button>
+                            <Button onClick={() => setGalleryOpen(true)}>{translateStudio("gallery.title")}</Button>
                             {viewMode === "trash" ? (
                                 <>
                                     {userId || trashAssets.length > 0 ? (

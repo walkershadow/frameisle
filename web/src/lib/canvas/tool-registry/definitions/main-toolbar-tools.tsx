@@ -75,7 +75,7 @@ export const mainToolbarTools: ToolDefinition[] = [
         id: "tool-reference-gallery",
         toolbar: "main",
         category: "resource",
-        label: "灵感图库",
+        label: translateStudio("gallery.title"),
         icon: <Images />,
         defaultVisible: true,
         defaultOrder: 61,

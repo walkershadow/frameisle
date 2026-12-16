@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import localforage from "localforage";
 import { assertCurrentUserSession, captureUserSession, scopedStorageKey } from "@/lib/user-scope";
 import { parseRecipe, referenceInfo, type Recipe, type Reference } from "@/lib/reference-gallery";
@@ -13,7 +14,7 @@ export async function readShelf(shelf: Shelf) {
 }
 export async function saveRecipe(shelf: Shelf, recipe: Recipe, remove = false) {
     const session = captureUserSession();
-    if (session.userId === "guest") throw Error("请先登录");
+    if (session.userId === "guest") throw Error(translate("gallery.login"));
     const next = (await readShelf(shelf)).filter((item) => fingerprint(item) !== fingerprint(recipe));
     assertCurrentUserSession(session);
     if (!remove) next.unshift(parseRecipe(recipe));
@@ -25,22 +26,22 @@ export async function saveRecipe(shelf: Shelf, recipe: Recipe, remove = false) {
 async function download(ref: Reference, signal: AbortSignal) {
     const { url, title } = referenceInfo(ref);
     const response = await fetch(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]) }).catch(() => {
-        throw Error(title + " 原图暂时无法访问，请重试或移除此图");
+        throw Error(title + translate("gallery.unavailable"));
     });
-    if (!response.ok || Number(response.headers.get("content-length")) > 25000000) throw Error(title + " 读取失败");
+    if (!response.ok || Number(response.headers.get("content-length")) > 25000000) throw Error(title + translate("gallery.download"));
     const blob = await response.blob();
-    if (!/^image\/(png|webp|jpeg)$/.test(blob.type) || blob.size > 25000000) throw Error(title + " 格式或大小不支持");
+    if (!/^image\/(png|webp|jpeg)$/.test(blob.type) || blob.size > 25000000) throw Error(title + translate("gallery.unsupported"));
     return blob;
 }
 async function board(images: Blob[]) {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw Error("当前浏览器无法合成参考板");
+    if (!ctx) throw Error(translate("gallery.browser"));
     const frames: ImageBitmap[] = [];
     try {
         for (const image of images) frames.push(await createImageBitmap(image, { resizeHeight: 1024 }));
         canvas.width = frames.reduce((width, frame) => width + frame.width + 16, 32);
-        if (canvas.width > 16384) throw Error("参考板太宽，请使用多图模式");
+        if (canvas.width > 16384) throw Error(translate("gallery.wide"));
         canvas.height = 1072;
         ctx.fillStyle = "white";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -58,7 +59,7 @@ async function board(images: Blob[]) {
             ctx.fillText(String(i + 1), x + 44, 69);
             x += frame.width + 16;
         });
-        return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error("合成参考板失败"))), "image/png"));
+        return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error(translate("gallery.boardFailed")))), "image/png"));
     } finally {
         frames.forEach((frame) => frame.close());
     }
@@ -87,7 +88,7 @@ async function storeReference(blob: Blob, session: ReturnType<typeof captureUser
 }
 export async function importGallery(recipe: Recipe, signal: AbortSignal) {
     const session = captureUserSession();
-    if (session.userId === "guest") throw Error("请先登录");
+    if (session.userId === "guest") throw Error(translate("gallery.login"));
     const refs = parseRecipe(recipe).references;
     const abort = AbortSignal.any([session.signal, signal]);
     const blobs = await Promise.all(refs.map((ref) => download(ref, abort)));
@@ -99,7 +100,7 @@ export async function importGallery(recipe: Recipe, signal: AbortSignal) {
         const uploaded = await storeReference(blob, session, abort);
         assertCurrentUserSession(session);
         abort.throwIfAborted();
-        result.push({ title: recipe.mode === "board" ? "搭配参考板" : referenceInfo(refs[index]).title, uploaded });
+        result.push({ title: recipe.mode === "board" ? translate("gallery.boardTitle") : referenceInfo(refs[index]).title, uploaded });
     }
     return result;
 }
