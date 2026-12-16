@@ -5,6 +5,25 @@ import (
 	"yingce/backend/internal/model"
 )
 
+func TestRewardMigrationCreatesMissingPaymentTables(t *testing.T) {
+	db, err := Open(Config{Driver: "sqlite", DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range schemaMigrations {
+		if m.version == 123 {
+			if err := m.apply(db); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, table := range []any{&model.TopupProduct{}, &model.PaymentOrder{}} {
+		if !db.Migrator().HasColumn(table, "RewardDays") || !db.Migrator().HasColumn(table, "RewardMicrocredits") {
+			t.Fatal("missing reward columns")
+		}
+	}
+}
+
 func TestRewardMigrationPreservesBalancesAndOrders(t *testing.T) {
 	db, err := Open(Config{Driver: "sqlite", DSN: "file:rewards-v123?mode=memory&cache=shared"})
 	if err != nil {

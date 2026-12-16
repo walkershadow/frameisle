@@ -447,6 +447,12 @@ var schemaMigrations = []migration{
 	}},
 	{version: 123, name: "wallet_rewards", checksum: "sha256:wallet-rewards-v123", apply: func(tx *gorm.DB) error {
 		for _, table := range []any{&model.TopupProduct{}, &model.PaymentOrder{}} {
+			if !tx.Migrator().HasTable(table) {
+				if err := tx.Migrator().CreateTable(table); err != nil {
+					return err
+				}
+				continue
+			}
 			for _, field := range []string{"RewardMicrocredits", "RewardDays"} {
 				if !tx.Migrator().HasColumn(table, field) {
 					if err := tx.Migrator().AddColumn(table, field); err != nil {
