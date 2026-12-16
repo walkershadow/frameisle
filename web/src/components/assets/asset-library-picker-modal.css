@@ -966,6 +966,9 @@
     gap: 4px;
     margin-bottom: 12px;
 }
+.asset-picker-source-tabs:has(+ .asset-picker-source-tab) {
+    margin-bottom: 4px;
+}
 .asset-picker-source-tab {
     display: inline-flex;
     align-items: center;

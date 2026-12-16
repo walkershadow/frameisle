@@ -6,6 +6,14 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 # 待测试
 
+## 灵感图库联动
+
+- 先确认图库作者允许嵌入和按需持久保存。检查 Gallery 发布包的索引和缩略图是否完整。FrameIsle 需提供 `/import/gallery` 和 `/gallery`，Gallery 需同时发布 `index.html`、`assets/frameisle.js`、`assets/app.js` 和 `assets/mix.js`。
+- 在线来源固定为 `https://walkershadow.github.io` 和 `https://frameisle.xprismai.com`。窗口通信校验来源和发送窗口，传输编号与手改提示词，保留推广参数。登录等待使用当前标签页的 15 分钟一次性编号，链接不能用作分享。验证弹窗阻止、登录回跳、过期、重复打开和切换账号。部署策略需允许跨站 iframe 与弹出窗口的 opener 通信。
+- 本地联调时将 Vite 开发变量 `VITE_REFERENCE_GALLERY_URL` 指向本机独立托管的 Gallery 根地址（尾部带斜杠）。两端均使用 localhost 或 127.0.0.1，外站按钮联调用 `?host=http://localhost:5173` 指定实际前端来源。
+- 覆盖中英日提示词、不同机位、线稿加深度、多图顺序、编号板、跨分类追加、收藏与最近使用。检查已有节点保留原文，新画布自动排布且不自动提交任务，快捷创作检查参考图上限。
+- 验证外站断网、原图失效、真实上传和远端同步、重复导入与已删除资源、账号隔离、弱网本机缓存提示，以及刷新后已保存画布仍可读取。
+
 ## 余额分类与持久诊断日志（v1.8.7.2.30）
 
 - 生成余额不足返回 quota_exceeded，旧 handler 不再覆盖错误码。

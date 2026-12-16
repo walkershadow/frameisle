@@ -25,7 +25,7 @@ type Picked = { item: PoseLibraryItem; pose: PoseLibraryPose };
  * 姿势库：浏览站点导入的姿势参考图，多选后复制成当前用户的资源并插入画布。
  * 图片来自本站数据目录，弹窗不访问任何第三方站点，也不展示素材来源。
  */
-export function CanvasPoseLibraryModal({ open, onClose, onInsert }: { open: boolean; onClose: () => void; onInsert: (payloads: InsertAssetPayload[]) => Promise<unknown> }) {
+export function CanvasPoseLibraryModal({ open, onClose, onInsert, onGallery }: { open: boolean; onClose: () => void; onInsert: (payloads: InsertAssetPayload[]) => Promise<unknown>; onGallery?: () => void }) {
     const { message } = App.useApp();
     const isAdmin = useUserStore((state) => state.user?.role === "admin");
     const userId = useUserStore((state) => state.user?.id);
@@ -162,10 +162,19 @@ export function CanvasPoseLibraryModal({ open, onClose, onInsert }: { open: bool
                 title={translateStudio("studioCopy.s650e43150c3b")}
                 description={isAdmin ? translateStudio("studioCopy.s595531014ed9") : translateStudio("studioCopy.s9828aa34f1ad")}
                 action={
-                    isAdmin ? (
-                        <Button type="primary" href="/admin/pose-library" target="_blank" rel="noopener">
-                            {translateStudio("studioCopy.sd49a6461d534")}
-                        </Button>
+                    isAdmin || onGallery ? (
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {isAdmin && (
+                                <Button type="primary" href="/admin/pose-library" target="_blank" rel="noopener">
+                                    {translateStudio("studioCopy.sd49a6461d534")}
+                                </Button>
+                            )}
+                            {onGallery && (
+                                <Button disabled={inserting} onClick={onGallery}>
+                                    查看在线参考
+                                </Button>
+                            )}
+                        </div>
                     ) : undefined
                 }
             />
@@ -223,6 +232,7 @@ export function CanvasPoseLibraryModal({ open, onClose, onInsert }: { open: bool
                                     allCount={systemTotal}
                                     facets={facets?.systems}
                                     value={system}
+                                    onGallery={onGallery && !inserting ? onGallery : undefined}
                                     onChange={(next) => {
                                         setSystem(next);
                                         setCategory(ALL);
@@ -350,8 +360,8 @@ export function CanvasPoseLibraryModal({ open, onClose, onInsert }: { open: bool
     );
 }
 
-function PoseSideGroup({ label, allLabel, allCount, facets, value, onChange }: { label: string; allLabel: string; allCount?: number; facets?: PoseLibraryFacet[]; value: string; onChange: (value: string) => void }) {
-    if (!facets?.length) return null;
+function PoseSideGroup({ label, allLabel, allCount, facets, value, onChange, onGallery }: { label: string; allLabel: string; allCount?: number; facets?: PoseLibraryFacet[]; value: string; onChange: (value: string) => void; onGallery?: () => void }) {
+    if (!facets?.length && !onGallery) return null;
     return (
         <div className="pose-side-group" role="group" aria-label={label}>
             <div className="pose-side-label">{label}</div>
@@ -359,12 +369,17 @@ function PoseSideGroup({ label, allLabel, allCount, facets, value, onChange }: {
                 <span className="truncate">{allLabel}</span>
                 {allCount !== undefined ? <span className="pose-side-count">{allCount}</span> : null}
             </button>
-            {facets.map((facet) => (
+            {facets?.map((facet) => (
                 <button key={facet.name} type="button" className="pose-side-item" aria-pressed={value === facet.name} title={facet.name} onClick={() => onChange(facet.name)}>
                     <span className="truncate">{facet.name}</span>
                     <span className="pose-side-count">{facet.count}</span>
                 </button>
             ))}
+            {onGallery && (
+                <button type="button" className="pose-side-item" aria-haspopup="dialog" onClick={onGallery}>
+                    更多姿势
+                </button>
+            )}
         </div>
     );
 }

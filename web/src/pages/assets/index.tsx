@@ -1,5 +1,6 @@
 import { translate as translateStudio } from "@/i18n";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
+import { ReferenceGallery } from "@/components/reference-gallery";
 import { uploadImage } from "@/services/image-storage";
 import { assetStorageUsageQueryKey, AssetStorageUsage } from "./asset-storage-usage";
 import { readFileAsDataUrl, readImageMeta, formatBytes } from "@/lib/image-utils";
@@ -122,6 +123,7 @@ const ASSET_FOLDER_QUERY_KEY = ["asset-folders"] as const;
 type AssetFolderFilter = "all" | "uncategorized" | string;
 
 export default function AssetsPage() {
+    const [galleryOpen, setGalleryOpen] = useState(false);
     const { message } = App.useApp();
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -712,6 +714,7 @@ export default function AssetsPage() {
 
     return (
         <>
+            {galleryOpen && <ReferenceGallery onClose={() => setGalleryOpen(false)} />}
             <WorkspacePage grid className="library-page assets-library-page canvas-library-page">
                 <header className="assets-library-header">
                     <div className="assets-header-main">
@@ -724,6 +727,7 @@ export default function AssetsPage() {
                             {viewMode === "trash" ? <p>{t("library.assets.page.trashDescription")}</p> : null}
                         </div>
                         <div className="assets-header-action-buttons">
+                            <Button onClick={() => setGalleryOpen(true)}>灵感图库</Button>
                             {viewMode === "trash" ? (
                                 <>
                                     {userId || trashAssets.length > 0 ? (

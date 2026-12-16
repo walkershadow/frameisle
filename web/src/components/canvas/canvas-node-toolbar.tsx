@@ -35,6 +35,7 @@ type CanvasNodeToolbarProps = {
     onKeep: (nodeId: string) => void;
     onLeave: () => void;
     onInfo: (node: CanvasNodeData) => void;
+    onGallery?: (node: CanvasNodeData) => void;
     onEditText: (node: CanvasNodeData) => void;
     onDecreaseFont: (node: CanvasNodeData) => void;
     onIncreaseFont: (node: CanvasNodeData) => void;
@@ -110,6 +111,7 @@ export function CanvasNodeToolbar({
     onKeep,
     onLeave,
     onInfo,
+    onGallery,
     onEditText,
     onDecreaseFont,
     onIncreaseFont,
@@ -394,6 +396,7 @@ export function CanvasNodeToolbar({
         };
     });
     const allTools: ToolbarTool[] = hasImage && !simpleMode ? [...registryToolbarTools, ...imageTools] : registryToolbarTools;
+    if (isImage && onGallery && !node.metadata?.locked) allTools.push({ id: "gallery", group: "primary", label: "从灵感图库添加参考图", icon: <Camera />, order: 12, onClick: () => onGallery(node) });
     const compact = layoutLevel >= 1;
     const narrow = layoutLevel >= 2;
     const inGroup = (group: NodeToolbarGroup) => allTools.filter((tool) => tool.group === group).sort(compareToolbarTools);

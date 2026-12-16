@@ -100,7 +100,7 @@ export function isSameCreationAsset(asset: Pick<Asset, "metadata">, identity: Cr
     return isLegacyResult && asset.metadata?.source === "create-generation" && asset.metadata?.taskId === identity.taskId && asset.metadata?.resultIndex === undefined;
 }
 
-export function creationAttachmentFromImage(file: File, uploaded: UploadedImage): CreationAttachment {
+export function creationAttachmentFromImage(file: Pick<File, "name" | "type">, uploaded: UploadedImage): CreationAttachment {
     return {
         id: `upload:${file.name}:${uploaded.storageKey}`,
         name: file.name,

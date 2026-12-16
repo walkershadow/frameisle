@@ -1,5 +1,7 @@
 import { translate as translateStudio } from "@/i18n";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
+import { ReferenceGallery } from "@/components/reference-gallery";
+import { galleryWorkflow } from "@/lib/canvas/gallery-workflow";
 import { CanvasWorkspacePanel } from "@/components/canvas/canvas-workspace-panel";
 import { CanvasGestureRenderWindow } from "./canvas-gesture-render-window";
 import { CanvasNodeResizeMotionProvider } from "@/components/canvas/canvas-node-resize-motion";
@@ -321,6 +323,7 @@ function CanvasViewportPage() {
     const [stylePickerOpen, setStylePickerOpen] = useState(false);
     // 姿势库：null 表示未打开，position 为右键菜单落点，缺省插到视口中心。
     const [poseLibraryRequest, setPoseLibraryRequest] = useState<{ position?: Position } | null>(null);
+    const [gallery, setGallery] = useState<{ tab?: string; target?: string; position?: Position } | null>(null);
     const [infoNodeId, setInfoNodeId] = useState<string | null>(null);
     const [comparedImageIds, setComparedImageIds] = useState<string[] | null>(null);
     const [mediaVersionNodeId, setMediaVersionNodeId] = useState<string | null>(null);
@@ -3239,6 +3242,10 @@ function CanvasViewportPage() {
                                             }}
                                             onOpenProjectCharacters={() => openCharacterLibrary()}
                                             onOpenPoseLibrary={() => openPoseLibrary()}
+                                            onOpenGallery={() => {
+                                                const selected = selectedNodeIds.size === 1 ? nodesRef.current.find((node) => selectedNodeIds.has(node.id)) : undefined;
+                                                setGallery({ target: selected?.type === CanvasNodeType.Image && !selected.metadata?.locked ? selected.id : undefined });
+                                            }}
                                             compact={dramaCanvas}
                                         />
                                     ) : null}
@@ -3376,6 +3383,7 @@ function CanvasViewportPage() {
                             ) : null}
 
                             <CanvasNodeToolbar
+                                onGallery={(node) => setGallery({ target: node.id })}
                                 onRotateImage={(node, direction) => void rotateImageNode(node.id, direction)}
                                 onCreateEditCopy={(node) => duplicateNode(node.id, "linked-copy")}
                                 rotatingImage={rotatingNodeId !== null}
@@ -3870,6 +3878,10 @@ function CanvasViewportPage() {
                             <BatchGenerationSettingsDialog open={batchGenDialogOpen} config={batchGenDialogConfig} rowCount={batchGenDialogRowCount} concurrency={batchGenDialogConcurrency} onClose={closeBatchGenDialog} onConfirm={confirmBatchGenDialog} />
 
                             <AssetPickerModal
+                                onGallery={() => {
+                                    closeAssetPicker();
+                                    setGallery({});
+                                }}
                                 open={assetPickerOpen}
                                 multiple
                                 onInsert={async (payloads) => {
@@ -3877,7 +3889,49 @@ function CanvasViewportPage() {
                                 }}
                                 onClose={closeAssetPicker}
                             />
-                            <CanvasPoseLibraryModal open={Boolean(poseLibraryRequest)} onClose={() => setPoseLibraryRequest(null)} onInsert={(payloads) => handleAssetsInsert(payloads, poseLibraryRequest?.position)} />
+                            {projectLoaded && (gallery || searchParams.has("gallery")) && (
+                                <ReferenceGallery
+                                    key={projectId}
+                                    tab={gallery?.tab}
+                                    target={!!gallery?.target}
+                                    ticket={searchParams.get("gallery") || undefined}
+                                    onClose={() => {
+                                        setGallery(null);
+                                        if (searchParams.has("gallery"))
+                                            setSearchParams(
+                                                (current) => {
+                                                    current.delete("gallery");
+                                                    return current;
+                                                },
+                                                { replace: true },
+                                            );
+                                    }}
+                                    canvas={(images, recipe, action) => {
+                                        const draft = galleryWorkflow(
+                                            images,
+                                            recipe,
+                                            gallery?.position || getCanvasCenter(),
+                                            action,
+                                            nodesRef.current.find((n) => n.id === gallery?.target),
+                                        );
+                                        setNodes((current) => [...current, ...draft.nodes]);
+                                        setConnections((current) => [...current, ...draft.connections]);
+                                        const focus = draft.target || draft.nodes[0];
+                                        setSelectedConnectionId(null);
+                                        setSelectedNodeIds(new Set([focus.id]));
+                                        focusCanvasNode(focus.id);
+                                    }}
+                                />
+                            )}
+                            <CanvasPoseLibraryModal
+                                onGallery={() => {
+                                    setGallery({ tab: "pose", position: poseLibraryRequest?.position });
+                                    setPoseLibraryRequest(null);
+                                }}
+                                open={Boolean(poseLibraryRequest)}
+                                onClose={() => setPoseLibraryRequest(null)}
+                                onInsert={(payloads) => handleAssetsInsert(payloads, poseLibraryRequest?.position)}
+                            />
                             <CanvasCharacterLibraryModal
                                 open={characterLibraryOpen}
                                 imageResourceId={resourceIdFromStorageKey(selectedCharacterImage?.metadata?.storageKey) || undefined}

@@ -76,6 +76,8 @@ const CanvasProjectPage = workspaceRoutePages.canvasProject;
 const SharedCanvasPage = preloadableLazy(() => import("@/pages/canvas/shared"));
 const ArkPortraitResultPage = preloadableLazy(() => import("@/pages/ark-portrait-result"));
 const CreatePage = workspaceRoutePages.create;
+const GalleryPage = lazy(() => import("@/pages/reference-gallery"));
+const GalleryReceiver = lazy(() => import("@/pages/reference-gallery").then((m) => ({ default: m.GalleryReceiver })));
 const EcommercePage = workspaceRoutePages.ecommerce;
 const ImageWorkbenchPage = workspaceRoutePages.imageWorkbench;
 const VideoWorkbenchPage = workspaceRoutePages.videoWorkbench;
@@ -159,6 +161,7 @@ const routes: RouteObject[] = [
         ],
     },
     { path: "/privacy", element: fullScreenDeferred(<LegalPage />), errorElement: <RouteErrorPage /> },
+    { path: "/import/gallery", element: fullScreenDeferred(<GalleryReceiver />), errorElement: <RouteErrorPage /> },
     { path: "/migrations/receive", element: <RequireAuth>{fullScreenDeferred(<ReceiveMigrationPage />)}</RequireAuth>, errorElement: <RouteErrorPage /> },
     { path: "/terms", element: fullScreenDeferred(<LegalPage />), errorElement: <RouteErrorPage /> },
     { path: "/share/canvas/:token", element: fullScreenDeferred(<SharedCanvasPage />), errorElement: <RouteErrorPage /> },
@@ -171,6 +174,7 @@ const routes: RouteObject[] = [
         children: [
             { path: "/", element: deferred(<CreatePage />) },
             { path: "/create", element: deferred(<CreatePage />) },
+            { path: "/gallery", element: <RequireAuth>{deferred(<GalleryPage />)}</RequireAuth> },
             { path: "/models", element: deferred(<ModelsPage />) },
             { path: "/app/models", element: deferred(<ModelsPage />) },
             { path: "/docs", element: deferred(<DocsPage />) },

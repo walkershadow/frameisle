@@ -1,5 +1,5 @@
 import { translate as translateStudio } from "@/i18n";
-import { PanelsTopLeft, Eraser, FolderOpen, Hand, MousePointer2, Palette, PersonStanding, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { Images, PanelsTopLeft, Eraser, FolderOpen, Hand, MousePointer2, Palette, PersonStanding, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 
 import { registerToolbarTools, type ToolDefinition } from "@/lib/canvas/tool-registry";
 import type { CanvasToolMode } from "@/types/canvas";
@@ -70,6 +70,17 @@ export const mainToolbarTools: ToolDefinition[] = [
         defaultOrder: 25,
         applicable: (ctx) => !ctx.isProjectLinked,
         run: (ctx) => ctx.handlers.onOpenMyAssets(),
+    },
+    {
+        id: "tool-reference-gallery",
+        toolbar: "main",
+        category: "resource",
+        label: "灵感图库",
+        icon: <Images />,
+        defaultVisible: true,
+        defaultOrder: 61,
+        applicable: (ctx) => Boolean(ctx.handlers.onOpenGallery),
+        run: (ctx) => ctx.handlers.onOpenGallery?.(),
     },
     {
         id: "tool-pose-library",

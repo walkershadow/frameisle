@@ -168,6 +168,7 @@ type Props = {
     emptyTitle?: string;
     emptyDescription?: string;
     footerNote?: string;
+    onGallery?: () => void;
     loading?: boolean;
     pagination?: { current: number; pageSize: number; total: number; onChange: (page: number, pageSize: number) => void };
     folderActionLabel?: string;
@@ -211,6 +212,7 @@ export function AssetLibraryPickerModal({
     emptyTitle = translate("library.picker.emptyTitle"),
     emptyDescription = translate("library.picker.emptyDescription"),
     footerNote,
+    onGallery,
     loading = false,
     pagination,
     folderActionLabel = translate("library.picker.folderAction"),
@@ -707,6 +709,12 @@ export function AssetLibraryPickerModal({
                                 ) : null}
                             </div>
                         ) : null}
+                        {onGallery && (
+                            <button type="button" disabled={working} className="asset-picker-source-tab mb-3 w-full" aria-haspopup="dialog" onClick={onGallery}>
+                                <ImageIcon aria-hidden="true" />
+                                <span>灵感图库</span>
+                            </button>
+                        )}
                         {mediaKindOptions.length > 1 && !isRecycleBin ? (
                             <>
                                 <span className="asset-picker-nav-label">{t("library.picker.mediaKind")}</span>

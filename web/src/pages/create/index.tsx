@@ -6,7 +6,8 @@ import { App, Button, Spin } from "antd";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { History, Maximize2, PenLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { ReferenceGallery } from "@/components/reference-gallery";
 import { useTranslation } from "react-i18next";
 
 import type { AssetLibraryPickerItem } from "@/components/assets/asset-library-picker-modal";
@@ -151,6 +152,8 @@ function writeComposerPref(key: string, value: boolean) {
     }
 }
 
+    const [galleryParams, setGalleryParams] = useSearchParams();
+    const galleryTicket = workspaceTeamId ? null : galleryParams.get("gallery");
 export default function CreatePage() {
     const { t } = useTranslation();
     const [agentMode, setAgentMode] = useState(false);
@@ -373,7 +376,7 @@ export default function CreatePage() {
     useEffect(() => {
         if (!composerPreferencesHydrated || composerPreferencesInitialized) return;
         const saved = useCreationPreferencesStore.getState().preferences;
-        const nextMode = workspaceTeamId ? "text" : defaultCreationMode;
+        const nextMode = workspaceTeamId ? "text" : galleryTicket ? "image" : defaultCreationMode;
         setMode(nextMode);
         if (nextMode === "image" && saved.image) {
             if (saved.image.ratio) setRatio(saved.image.ratio);
@@ -1722,6 +1725,32 @@ export default function CreatePage() {
             rememberImageSettings({ model: selectedModel, imageParameters: value });
         },
         setTransparentBackground: (value: string) => useConfigStore.getState().updateConfig("transparentBackground", value),
+            {galleryTicket && userId && composerPreferencesInitialized && mode === "image" && (
+                <ReferenceGallery
+                    ticket={galleryTicket}
+                    limit={maxReferences}
+                    onClose={() =>
+                        setGalleryParams(
+                            (current) => {
+                                current.delete("gallery");
+                                return current;
+                            },
+                            { replace: true },
+                        )
+                    }
+                    quick={(images, recipe) => {
+                        if (images.length > maxReferences) throw Error("当前模型参考图数量不足");
+                        const next = images.map(({ title, uploaded }) => {
+                            addAsset(creationImageAsset({ title, uploaded, metadata: { source: "reference-gallery" } }));
+                            return creationAttachmentFromImage({ name: title, type: uploaded.mimeType }, uploaded);
+                        });
+                        attachmentsRef.current = next;
+                        setAttachments(next);
+                        setPrompt(recipe.prompt);
+                        if (recipe.aspect) setRatio(recipe.aspect);
+                    }}
+                />
+            )}
         videoQuality,
         setVideoQuality: setComposerVideoQuality,
         count,

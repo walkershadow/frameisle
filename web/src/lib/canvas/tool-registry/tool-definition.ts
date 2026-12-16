@@ -46,6 +46,7 @@ export type ToolbarHandlers = {
     onOpenProjectCharacters: () => void;
     /** 站点姿势库；只读分享页等不提供时入口自动隐藏。 */
     onOpenPoseLibrary?: () => void;
+    onOpenGallery?: () => void;
     // 主工具栏——外观
     onBackgroundModeChange: (mode: CanvasBackgroundMode) => void;
     onShowImageInfoChange: (show: boolean) => void;

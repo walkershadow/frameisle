@@ -46,9 +46,10 @@ type Props = {
     multiple?: boolean;
     onInsert: (payloads: InsertAssetPayload[]) => Promise<void> | void;
     onClose: () => void;
+    onGallery?: () => void;
 };
 
-export function AssetPickerModal({ open, multiple = true, onInsert, onClose }: Props) {
+export function AssetPickerModal({ open, multiple = true, onInsert, onClose, onGallery }: Props) {
     const { t } = useTranslation();
     const assets = useAssetStore((state) => state.assets);
     const externalAssetSources = useExternalAssetSources(open);
@@ -74,6 +75,7 @@ export function AssetPickerModal({ open, multiple = true, onInsert, onClose }: P
 
     return (
         <AssetLibraryPickerModal
+            onGallery={onGallery}
             remoteLibrary
             allowCharacters
             acceptRemoteItems
