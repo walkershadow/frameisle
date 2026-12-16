@@ -152,13 +152,13 @@ function writeComposerPref(key: string, value: boolean) {
     }
 }
 
-    const [galleryParams, setGalleryParams] = useSearchParams();
-    const galleryTicket = workspaceTeamId ? null : galleryParams.get("gallery");
 export default function CreatePage() {
     const { t } = useTranslation();
     const [agentMode, setAgentMode] = useState(false);
     const { message: toast, modal } = App.useApp();
     const navigate = useNavigate();
+    const [galleryParams, setGalleryParams] = useSearchParams();
+    const galleryTicket = workspaceTeamId ? null : galleryParams.get("gallery");
     const [openingCanvas, setOpeningCanvas] = useState(false);
     const openingCanvasRef = useRef(false);
     const brandName = useAppearanceStore((state) => state.appearance.brandName);
@@ -1725,6 +1725,27 @@ export default function CreatePage() {
             rememberImageSettings({ model: selectedModel, imageParameters: value });
         },
         setTransparentBackground: (value: string) => useConfigStore.getState().updateConfig("transparentBackground", value),
+        videoQuality,
+        setVideoQuality: setComposerVideoQuality,
+        count,
+        setCount: setComposerCount,
+        textStreaming,
+        setTextStreaming,
+        textThinkingLevels,
+        textThinkingLevel,
+        textThinkingRequest,
+        setTextThinkingLevel,
+        promptOptimizerProvider,
+        composerFocusRef,
+        onPromptFocus: loadAddedSkills,
+        onSubmit: () => {
+            if (prompt.trim() && !busy && !referenceReplacementBusy) trackSiteTrafficAction(mode === "text" ? "creation_submit_text" : mode === "image" ? "creation_submit_image" : "creation_submit_video");
+            void submit();
+        },
+    };
+
+    return (
+        <>
             {galleryTicket && userId && composerPreferencesInitialized && mode === "image" && (
                 <ReferenceGallery
                     ticket={galleryTicket}
@@ -1751,27 +1772,6 @@ export default function CreatePage() {
                     }}
                 />
             )}
-        videoQuality,
-        setVideoQuality: setComposerVideoQuality,
-        count,
-        setCount: setComposerCount,
-        textStreaming,
-        setTextStreaming,
-        textThinkingLevels,
-        textThinkingLevel,
-        textThinkingRequest,
-        setTextThinkingLevel,
-        promptOptimizerProvider,
-        composerFocusRef,
-        onPromptFocus: loadAddedSkills,
-        onSubmit: () => {
-            if (prompt.trim() && !busy && !referenceReplacementBusy) trackSiteTrafficAction(mode === "text" ? "creation_submit_text" : mode === "image" ? "creation_submit_image" : "creation_submit_video");
-            void submit();
-        },
-    };
-
-    return (
-        <>
             <div className="creation-home relative flex h-full min-h-0 flex-col overflow-hidden">
                 <p role="status" aria-live="polite" className="mx-auto px-4 py-1 text-xs text-foreground/55">
                     <span title={historySync.message}>{t(`create.historySync.${historySync.phase}`)}</span>
