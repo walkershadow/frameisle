@@ -1,4 +1,5 @@
 import { formatBytes } from "@/lib/image-utils";
+import { currentLocale, translate } from "@/i18n";
 import type { AccountFileStorageUsage } from "@/services/api/resources";
 
 export const accountFileStorageUsageQueryKey = ["account-file-storage-usage"] as const;
@@ -38,14 +39,16 @@ export function formatStorageCapacity(bytes: number) {
 }
 
 export function formatStorageDuration(days: number) {
-    if (!days) return "永久有效";
-    if (days % 365 === 0) return `${days / 365} 年`;
-    if (days % 30 === 0) return `${days / 30} 个月`;
-    return `${days} 天`;
+    const locale = currentLocale();
+    if (!days) return locale === "zh-CN" ? "永久有效" : translate("account.wallet.topup.permanent");
+    const unit = days % 365 === 0 ? "year" : days % 30 === 0 ? "month" : "day";
+    const count = days / { year: 365, month: 30, day: 1 }[unit];
+    if (locale === "zh-CN") return `${count} ${{ year: "年", month: "个月", day: "天" }[unit]}`;
+    return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(count);
 }
 
 export function formatStorageDate(value?: string) {
-    return value ? new Date(value).toLocaleString("zh-CN", { hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    return value ? new Date(value).toLocaleString(currentLocale(), { hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 }
 
 export function accountStorageMeter(usage?: AccountFileStorageUsage | null): AccountStorageMeter {
