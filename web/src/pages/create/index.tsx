@@ -8,6 +8,7 @@ import { History, Maximize2, PenLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useNavigate, useSearchParams } from "react-router";
 import { ReferenceGallery } from "@/components/reference-gallery";
+import { mergeGalleryPrompt, type QuickDestination } from "@/lib/reference-gallery";
 import { useTranslation } from "react-i18next";
 
 import type { AssetLibraryPickerItem } from "@/components/assets/asset-library-picker-modal";
@@ -159,6 +160,7 @@ export default function CreatePage() {
     const navigate = useNavigate();
     const [galleryParams, setGalleryParams] = useSearchParams();
     const galleryTicket = workspaceTeamId ? null : galleryParams.get("gallery");
+    const galleryMode = galleryParams.get("galleryMode") === "video" ? "video" : "image";
     const [openingCanvas, setOpeningCanvas] = useState(false);
     const openingCanvasRef = useRef(false);
     const brandName = useAppearanceStore((state) => state.appearance.brandName);
@@ -376,7 +378,7 @@ export default function CreatePage() {
     useEffect(() => {
         if (!composerPreferencesHydrated || composerPreferencesInitialized) return;
         const saved = useCreationPreferencesStore.getState().preferences;
-        const nextMode = workspaceTeamId ? "text" : galleryTicket ? "image" : defaultCreationMode;
+        const nextMode = workspaceTeamId ? "text" : galleryTicket ? galleryMode : defaultCreationMode;
         setMode(nextMode);
         if (nextMode === "image" && saved.image) {
             if (saved.image.ratio) setRatio(saved.image.ratio);
@@ -856,6 +858,31 @@ export default function CreatePage() {
             attachment: creationAttachmentFromImage(file, uploaded),
         };
     };
+    const galleryQuick: QuickDestination | undefined =
+        workspaceTeamId || mode === "text"
+            ? undefined
+            : {
+                  prompt,
+                  limit: Math.max(0, (mode === "video" ? videoReferenceLimits?.maxImages || 0 : maxReferences) - attachments.filter((a) => a.type.startsWith("image/")).length),
+                  apply(images, recipe, choice, imagesOnly) {
+                      const fresh = images.map(({ title, uploaded }) => creationAttachmentFromImage({ name: title, type: uploaded.mimeType }, uploaded));
+                      const keys = new Set(fresh.map((a) => a.storageKey));
+                      const next = [...attachmentsRef.current.filter((a) => !a.storageKey || !keys.has(a.storageKey)), ...fresh];
+                      const checked = mode === "video" && videoReferenceLimits ? reconcileCreationAttachmentLimits(next, mentionReferences, videoReferenceLimits) : reconcileCreationAttachmentLimit(next, mentionReferences, maxReferences);
+                      if (checked.attachments.length !== next.length) throw Error(t("create.page.referenceLimitExceeded"));
+                      attachmentsRef.current = next;
+                      setAttachments(next);
+                      if (!imagesOnly) {
+                          setPrompt((current) => mergeGalleryPrompt(current, recipe.prompt, choice));
+                          if (recipe.aspect) {
+                              const allowed = mode === "video" ? videoProfile.ratios.includes(recipe.aspect) : imageProfile.size.values.includes(recipe.aspect) || imageProfile.size.allowCustom;
+                              if (allowed) setComposerRatio(recipe.aspect);
+                              else toast.info(t("gallery.aspectSkipped"));
+                          }
+                      }
+                      setLibraryOpen(false);
+                  },
+              };
     const uploadLibraryAssets = async (files: FileList | File[]) => {
         if (!requireCreationLogin()) return [];
         const next = Array.from(files).filter((file) => creationFileAccepted(mode, file));
@@ -872,7 +899,6 @@ export default function CreatePage() {
         if (failed.length) toast.error(t("create.page.uploadFailed", { count: failed.length }));
         return assetIds;
     };
-
     const handleLibrarySelect = async (selectedIds: string[], pickedItems = libraryItems) => {
         if (!requireCreationLogin()) return;
         if (workspaceTeamId) {
@@ -1746,30 +1772,21 @@ export default function CreatePage() {
 
     return (
         <>
-            {galleryTicket && userId && composerPreferencesInitialized && mode === "image" && (
+            {galleryTicket && userId && composerPreferencesInitialized && mode === galleryMode && galleryQuick && (
                 <ReferenceGallery
                     ticket={galleryTicket}
-                    limit={maxReferences}
+                    limit={galleryQuick.limit}
                     onClose={() =>
                         setGalleryParams(
                             (current) => {
                                 current.delete("gallery");
+                                current.delete("galleryMode");
                                 return current;
                             },
                             { replace: true },
                         )
                     }
-                    quick={(images, recipe) => {
-                        if (images.length > maxReferences) throw Error(translateStudio("gallery.limit", { limit: maxReferences }));
-                        const next = images.map(({ title, uploaded }) => {
-                            addAsset(creationImageAsset({ title, uploaded, metadata: { source: "reference-gallery" } }));
-                            return creationAttachmentFromImage({ name: title, type: uploaded.mimeType }, uploaded);
-                        });
-                        attachmentsRef.current = next;
-                        setAttachments(next);
-                        setPrompt(recipe.prompt);
-                        if (recipe.aspect) setRatio(recipe.aspect);
-                    }}
+                    quick={galleryQuick}
                 />
             )}
             <div className="creation-home relative flex h-full min-h-0 flex-col overflow-hidden">
@@ -1983,6 +2000,7 @@ export default function CreatePage() {
                 <Suspense fallback={null}>
                     <AssetLibraryPickerModal
                         remoteLibrary
+                        galleryQuick={galleryQuick}
                         remoteKind={workspaceTeamId ? "text" : undefined}
                         confirmLabel={workspaceTeamId ? (count) => translateStudio("studioCopy.s287c6ceb211b", { p0: count }) : undefined}
                         acceptRemoteItems

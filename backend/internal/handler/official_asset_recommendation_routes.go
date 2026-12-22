@@ -16,16 +16,17 @@ type createOfficialAssetRecommendationRequest struct {
 }
 
 type reviewOfficialAssetRecommendationRequest struct {
-	Action       string    `json:"action"`
-	ReviewerNote string    `json:"reviewerNote"`
-	Title        *string   `json:"title,omitempty"`
-	Description  *string   `json:"description,omitempty"`
-	Category     *string   `json:"category,omitempty"`
-	Tags         *[]string `json:"tags,omitempty"`
-	SourceName   *string   `json:"sourceName,omitempty"`
-	SourceURL    *string   `json:"sourceUrl,omitempty"`
-	LicenseNote  *string   `json:"licenseNote,omitempty"`
-	UsageNote    *string   `json:"usageNote,omitempty"`
+	ExpectedUpdatedAt string    `json:"expectedUpdatedAt,omitempty"`
+	Action            string    `json:"action"`
+	ReviewerNote      string    `json:"reviewerNote"`
+	Title             *string   `json:"title,omitempty"`
+	Description       *string   `json:"description,omitempty"`
+	Category          *string   `json:"category,omitempty"`
+	Tags              *[]string `json:"tags,omitempty"`
+	SourceName        *string   `json:"sourceName,omitempty"`
+	SourceURL         *string   `json:"sourceUrl,omitempty"`
+	LicenseNote       *string   `json:"licenseNote,omitempty"`
+	UsageNote         *string   `json:"usageNote,omitempty"`
 }
 
 type resubmitOfficialAssetRecommendationRequest struct {
@@ -34,6 +35,7 @@ type resubmitOfficialAssetRecommendationRequest struct {
 }
 
 func RegisterOfficialAssetRecommendationRoutes(r *gin.RouterGroup, svc *service.Service) {
+	registerHall(r, svc)
 	r.GET("/official-asset-recommendations/consent-policy", func(c *gin.Context) {
 		if _, err := currentUser(c, svc); err != nil {
 			failService(c, err)
@@ -140,7 +142,7 @@ func reviewOfficialAssetRecommendationHandler(svc *service.Service) gin.HandlerF
 			fail(c, http.StatusBadRequest, err)
 			return
 		}
-		metadata := &service.OfficialAssetRecommendationReviewMetadata{Title: req.Title, Description: req.Description, Category: req.Category, Tags: req.Tags, SourceName: req.SourceName, SourceURL: req.SourceURL, LicenseNote: req.LicenseNote, UsageNote: req.UsageNote}
+		metadata := &service.OfficialAssetRecommendationReviewMetadata{ExpectedUpdatedAt: req.ExpectedUpdatedAt, Title: req.Title, Description: req.Description, Category: req.Category, Tags: req.Tags, SourceName: req.SourceName, SourceURL: req.SourceURL, LicenseNote: req.LicenseNote, UsageNote: req.UsageNote}
 		result, err := svc.ReviewOfficialAssetRecommendation(user, c.Param("id"), req.Action, req.ReviewerNote, metadata)
 		if err != nil {
 			failService(c, err)

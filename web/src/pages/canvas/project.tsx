@@ -1649,31 +1649,32 @@ function CanvasViewportPage() {
     }, []);
     const duplicateNodeFromContent = useCallback((node: CanvasNodeData) => duplicateNode(node.id), [duplicateNode]);
     const deleteNodeFromContent = useCallback((node: CanvasNodeData) => deleteNodes(new Set([node.id])), [deleteNodes]);
-    const updateNodeFromContent = useCallback((nodeId: string, update: (node: CanvasNodeData) => CanvasNodeData) => {
-        setNodesState((current) => {
-            const next = updateCanvasNode(current, nodeId, update);
-            nodesRef.current = next;
-            return next;
-        });
-    }, []);
+    // Content updates already carry timestamps. Publish snapshots synchronously so a
+    // replayed React updater cannot restore nodes from before a gallery import.
+    const publishContentNodes = useMemo(() => createCanvasStateWriter(nodesRef, setNodesState), []);
+    const updateNodeFromContent = useCallback(
+        (nodeId: string, update: (node: CanvasNodeData) => CanvasNodeData) => {
+            publishContentNodes((current) => updateCanvasNode(current, nodeId, update));
+        },
+        [publishContentNodes],
+    );
     const pendingMediaUpdatesRef = useRef(new Map<string, (node: CanvasNodeData) => CanvasNodeData>());
     const mediaUpdateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const updateMediaNodeFromContent = useCallback((nodeId: string, update: (node: CanvasNodeData) => CanvasNodeData) => {
-        const previous = pendingMediaUpdatesRef.current.get(nodeId);
-        pendingMediaUpdatesRef.current.set(nodeId, previous ? (node) => update(previous(node)) : update);
-        if (mediaUpdateTimerRef.current) return;
-        mediaUpdateTimerRef.current = setTimeout(() => {
-            const updates = pendingMediaUpdatesRef.current;
-            pendingMediaUpdatesRef.current = new Map();
-            mediaUpdateTimerRef.current = null;
-            if (!updates.size) return;
-            setNodesState((current) => {
-                const next = updateCanvasNodes(current, updates);
-                nodesRef.current = next;
-                return next;
-            });
-        }, 120);
-    }, []);
+    const updateMediaNodeFromContent = useCallback(
+        (nodeId: string, update: (node: CanvasNodeData) => CanvasNodeData) => {
+            const previous = pendingMediaUpdatesRef.current.get(nodeId);
+            pendingMediaUpdatesRef.current.set(nodeId, previous ? (node) => update(previous(node)) : update);
+            if (mediaUpdateTimerRef.current) return;
+            mediaUpdateTimerRef.current = setTimeout(() => {
+                const updates = pendingMediaUpdatesRef.current;
+                pendingMediaUpdatesRef.current = new Map();
+                mediaUpdateTimerRef.current = null;
+                if (!updates.size) return;
+                publishContentNodes((current) => updateCanvasNodes(current, updates));
+            }, 120);
+        },
+        [publishContentNodes],
+    );
     const updateNodeMetadataFromContent = useCallback(
         (nodeId: string, patch: CanvasNodeMetadata) => {
             updateNodeFromContent(nodeId, (node) => ({ ...node, metadata: { ...node.metadata, ...patch } }));
@@ -3893,6 +3894,7 @@ function CanvasViewportPage() {
                                 <ReferenceGallery
                                     key={projectId}
                                     tab={gallery?.tab}
+                                    canvasSpace={{ center: () => gallery?.position || getCanvasCenter(), viewport, container: containerRef.current }}
                                     target={!!gallery?.target}
                                     ticket={searchParams.get("gallery") || undefined}
                                     onClose={() => {
@@ -3906,15 +3908,15 @@ function CanvasViewportPage() {
                                                 { replace: true },
                                             );
                                     }}
-                                    canvas={(images, recipe, action) => {
+                                    canvas={(images, recipe, action, anchor) => {
                                         const draft = galleryWorkflow(
                                             images,
                                             recipe,
-                                            gallery?.position || getCanvasCenter(),
+                                            anchor || gallery?.position || getCanvasCenter(),
                                             action,
                                             nodesRef.current.find((n) => n.id === gallery?.target),
                                         );
-                                        setNodes((current) => [...current, ...draft.nodes]);
+                                        setNodes((current) => [...(action === "apply" && draft.target ? current.map((n) => (n.id === draft.target?.id ? draft.target : n)) : current), ...draft.nodes]);
                                         setConnections((current) => [...current, ...draft.connections]);
                                         const focus = draft.target || draft.nodes[0];
                                         setSelectedConnectionId(null);

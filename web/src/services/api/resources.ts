@@ -300,6 +300,11 @@ export async function uploadResourceFile(file: Blob, kind: "image" | "video" | "
     }
 }
 
+export type GalleryTiming = { fetchMs: number; processMs: number; storeMs: number; totalMs: number };
+export function importGalleryResource(request: { site: string; id?: string; resources?: string[]; quality: "fast" | "hd" | "original" }, signal: AbortSignal) {
+    return http.post<GalleryTiming & { resource: RemoteResource; cached: boolean }>("/resources/gallery", request, { signal, timeout: 90000 });
+}
+
 export function getResourceUploadStatus(meta: ResourceUploadMeta & { idempotencyKey: string }) {
     return http.get<{ resource: RemoteResource | null }>("/resources/upload-status", scopedUploadConfig(meta, uploadRequestConfig(meta.idempotencyKey)));
 }

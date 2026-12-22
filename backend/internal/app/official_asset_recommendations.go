@@ -13,6 +13,7 @@ import (
 )
 
 type OfficialAssetRecommendationDetail struct {
+	Hall                              *hallSnapshot `json:"hall,omitempty"`
 	model.OfficialAssetRecommendation `json:",inline"`
 	AssetKind                         string                           `json:"assetKind"`
 	AssetTitle                        string                           `json:"assetTitle"`
@@ -118,14 +119,15 @@ func (s *Service) characterRecommendationSnapshot(asset *model.Asset) (*characte
 // OfficialAssetRecommendationReviewMetadata 是管理员批准时确认的官方素材元数据。
 // 指针字段用于区分“管理员未填写，沿用原素材”与“管理员明确清空”。
 type OfficialAssetRecommendationReviewMetadata struct {
-	Title       *string   `json:"title,omitempty"`
-	Description *string   `json:"description,omitempty"`
-	Category    *string   `json:"category,omitempty"`
-	Tags        *[]string `json:"tags,omitempty"`
-	SourceName  *string   `json:"sourceName,omitempty"`
-	SourceURL   *string   `json:"sourceUrl,omitempty"`
-	LicenseNote *string   `json:"licenseNote,omitempty"`
-	UsageNote   *string   `json:"usageNote,omitempty"`
+	ExpectedUpdatedAt string    `json:"expectedUpdatedAt,omitempty"`
+	Title             *string   `json:"title,omitempty"`
+	Description       *string   `json:"description,omitempty"`
+	Category          *string   `json:"category,omitempty"`
+	Tags              *[]string `json:"tags,omitempty"`
+	SourceName        *string   `json:"sourceName,omitempty"`
+	SourceURL         *string   `json:"sourceUrl,omitempty"`
+	LicenseNote       *string   `json:"licenseNote,omitempty"`
+	UsageNote         *string   `json:"usageNote,omitempty"`
 }
 type OfficialAssetRecommendationsPage struct {
 	Items    []OfficialAssetRecommendationDetail `json:"items"`
@@ -301,6 +303,17 @@ func (s *Service) AdminOfficialAssetRecommendationsPage(user *model.User, status
 
 func (s *Service) officialAssetRecommendationDetail(row model.OfficialAssetRecommendation) (OfficialAssetRecommendationDetail, error) {
 	d := OfficialAssetRecommendationDetail{OfficialAssetRecommendation: row}
+	if strings.HasPrefix(row.ID, "ins") {
+		var sn hallSnapshot
+		if err := json.Unmarshal([]byte(row.SnapshotJSON), &sn); err != nil {
+			return d, err
+		}
+		d.Hall = &sn
+		d.AssetKind = sn.Kind
+		d.AssetTitle = row.Title
+		d.AssetDescription = sn.Description
+		return d, nil
+	}
 	if strings.TrimSpace(row.SnapshotJSON) != "" {
 		var snapshot characterRecommendationSnapshot
 		if err := json.Unmarshal([]byte(row.SnapshotJSON), &snapshot); err != nil {
@@ -385,6 +398,9 @@ func (s *Service) ResubmitOfficialAssetRecommendation(user *model.User, id, note
 	if err != nil {
 		return nil, err
 	}
+	if strings.HasPrefix(row.ID, "ins") {
+		return nil, BadAuthRequest("请在灵感大厅投稿入口重新预览并提交")
+	}
 	if row.SubmitterID != user.ID {
 		return nil, Forbidden("无权修改该推荐")
 	}
@@ -437,6 +453,12 @@ func (s *Service) ReviewOfficialAssetRecommendation(user *model.User, id, action
 	now := time.Now().UTC()
 	status := actionToRecommendationStatus(action)
 	fields := map[string]any{"status": status, "reviewer_id": user.ID, "reviewer_note": strings.TrimSpace(note), "reviewed_at": now, "updated_at": now}
+	if strings.HasPrefix(row.ID, "ins") {
+		if metadata == nil || metadata.ExpectedUpdatedAt != row.UpdatedAt.Format(time.RFC3339Nano) {
+			return nil, BadAuthRequest("投稿版本已变化，请刷新后重新审核")
+		}
+		return s.reviewHall(row, fields, action == "approve")
+	}
 	if action == "approve" {
 		if row.ConsentVersion != officialRecommendationConsentVersion || row.ConsentAt == nil {
 			return nil, BadAuthRequest("尚未确认素材使用授权，请退回并让推荐人重新提交")

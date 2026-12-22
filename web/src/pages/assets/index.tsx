@@ -1,5 +1,6 @@
 import { translate as translateStudio } from "@/i18n";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
+import { parseRecipe, type Recipe } from "@/lib/reference-gallery";
 import { ReferenceGallery } from "@/components/reference-gallery";
 import { uploadImage } from "@/services/image-storage";
 import { assetStorageUsageQueryKey, AssetStorageUsage } from "./asset-storage-usage";
@@ -123,7 +124,7 @@ const ASSET_FOLDER_QUERY_KEY = ["asset-folders"] as const;
 type AssetFolderFilter = "all" | "uncategorized" | string;
 
 export default function AssetsPage() {
-    const [galleryOpen, setGalleryOpen] = useState(false);
+    const [galleryOpen, setGalleryOpen] = useState<"portrait" | "mixes" | Recipe | null>(null);
     const { message } = App.useApp();
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -714,7 +715,7 @@ export default function AssetsPage() {
 
     return (
         <>
-            {galleryOpen && <ReferenceGallery onClose={() => setGalleryOpen(false)} />}
+            {galleryOpen && <ReferenceGallery {...(typeof galleryOpen === "string" ? { tab: galleryOpen } : { initialRecipe: galleryOpen })} onClose={() => setGalleryOpen(null)} />}
             <WorkspacePage grid className="library-page assets-library-page canvas-library-page">
                 <header className="assets-library-header">
                     <div className="assets-header-main">
@@ -727,7 +728,8 @@ export default function AssetsPage() {
                             {viewMode === "trash" ? <p>{t("library.assets.page.trashDescription")}</p> : null}
                         </div>
                         <div className="assets-header-action-buttons">
-                            <Button onClick={() => setGalleryOpen(true)}>{translateStudio("gallery.title")}</Button>
+                            <Button onClick={() => setGalleryOpen("portrait")}>{translateStudio("gallery.title")}</Button>
+                            <Button onClick={() => setGalleryOpen("mixes")}>{translateStudio("gallery.mixes")}</Button>
                             {viewMode === "trash" ? (
                                 <>
                                     {userId || trashAssets.length > 0 ? (
@@ -1088,6 +1090,21 @@ export default function AssetsPage() {
             >
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
                     <Form form={form} layout="vertical" requiredMark={false} initialValues={{ kind: "text", category: "other", tags: [] }}>
+                        {!!editingAsset?.metadata?.galleryRecipe && (
+                            <Button
+                                onClick={() => {
+                                    try {
+                                        const recipe = parseRecipe(editingAsset.metadata?.galleryRecipe);
+                                        setIsAssetOpen(false);
+                                        setGalleryOpen(recipe);
+                                    } catch {
+                                        message.error(translateStudio("gallery.invalid"));
+                                    }
+                                }}
+                            >
+                                {translateStudio("gallery.otherMix")}
+                            </Button>
+                        )}
                         <Form.Item name="kind" label={t("library.assets.form.kind")}>
                             <Select
                                 options={[

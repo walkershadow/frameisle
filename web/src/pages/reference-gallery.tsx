@@ -46,5 +46,5 @@ export function GalleryReceiver() {
 export default function GalleryPage() {
     const [params] = useSearchParams();
     const navigate = useNavigate();
-    return <ReferenceGallery ticket={params.get("ticket") || undefined} tab={params.has("ticket") ? "handoff" : "portrait"} onClose={() => navigate("/assets", { replace: true })} />;
+    return <ReferenceGallery ticket={params.get("ticket") || undefined} tab={params.has("ticket") ? "handoff" : params.get("tab") === "mixes" ? "mixes" : "portrait"} onClose={() => navigate("/assets", { replace: true })} />;
 }

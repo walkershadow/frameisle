@@ -58,6 +58,17 @@ func (r *Repository) OfficialRecommendationResourceIDs() (map[string]struct{}, e
 		}
 		return nil
 	}
+	if r.db.Migrator().HasTable(&model.InspirationPublication{}) {
+		var published []model.InspirationPublication
+		if err := r.db.Select("snapshot_json").Find(&published).Error; err != nil {
+			return nil, err
+		}
+		for _, v := range published {
+			if err := add(v.SnapshotJSON); err != nil {
+				return nil, err
+			}
+		}
+	}
 	for _, item := range recommendations {
 		if err := add(item.SnapshotJSON); err != nil {
 			return nil, err

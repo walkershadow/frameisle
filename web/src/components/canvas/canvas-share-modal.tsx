@@ -1,3 +1,4 @@
+import { HallPublish, hallLabel } from "@/components/hall-publish";
 import { translate as translateStudio } from "@/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { App, Button, Input, Modal, Spin } from "antd";
@@ -10,6 +11,7 @@ import { Select } from "@/components/ui/base/select";
 
 export function CanvasShareModal({ projectId, open, onClose, beforeCreate }: { projectId: string; open: boolean; onClose: () => void; beforeCreate: () => Promise<boolean | void> }) {
     const { message, modal } = App.useApp();
+    const [publishing, setPublishing] = useState(false);
     const theme = canvasThemes[useActiveTheme()];
     const [share, setShare] = useState<CanvasShareStatus>({ enabled: false });
     const [expiresDays, setExpiresDays] = useState(0);
@@ -84,6 +86,10 @@ export function CanvasShareModal({ projectId, open, onClose, beforeCreate }: { p
             width={520}
             destroyOnHidden
         >
+            <Button className="mb-4" onClick={() => setPublishing(true)}>
+                {hallLabel()}
+            </Button>
+            {publishing && <HallPublish source={{ source: "canvas", id: projectId }} onClose={() => setPublishing(false)} />}
             <Spin spinning={loading}>
                 <div className="border-t pt-5" style={{ borderColor: theme.node.stroke }}>
                     <p className="mb-4 text-sm leading-6" style={{ color: theme.node.muted }}>

@@ -77,6 +77,8 @@ export type CreationInspiration = {
     /** Gallery cards fetch the full prompt only when opened. */
     detailPath?: string;
     canvasTemplateId?: string;
+    hallEdition?: string;
+    hallRank?: number;
     previewVideo?: string;
     originalPrompt?: string;
     english?: { title: string; description: string; prompt: string; provenance: "upstream" | "translated" };

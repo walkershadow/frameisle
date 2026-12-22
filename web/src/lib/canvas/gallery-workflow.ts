@@ -7,14 +7,16 @@ import type { GalleryImage } from "@/services/reference-gallery";
 import type { Recipe } from "@/lib/reference-gallery";
 import { CanvasNodeType, type CanvasNodeData, type Position } from "@/types/canvas";
 
-export function galleryWorkflow(images: GalleryImage[], recipe: Recipe, center: Position, action: "images" | "workflow" | "connect", existing?: CanvasNodeData) {
-    if (action === "connect" && (!existing || existing.type !== CanvasNodeType.Image || existing.metadata?.locked)) throw Error(translate("gallery.editable"));
-    const target =
-        action === "connect"
-            ? existing
-            : action === "workflow"
-              ? createCanvasNode(CanvasNodeType.Image, { x: center.x + 230, y: center.y }, { prompt: recipe.prompt, generationMode: "image", generationType: "edit", ...(recipe.aspect ? { size: recipe.aspect, imageSizeSource: "user" } : {}) })
-              : undefined;
+export function galleryWorkflow(images: GalleryImage[], recipe: Recipe, center: Position, action: "images" | "workflow" | "connect" | "apply", existing?: CanvasNodeData) {
+    const attach = action === "connect" || action === "apply";
+    if (attach && (!existing || existing.type !== CanvasNodeType.Image || existing.metadata?.locked)) throw Error(translate("gallery.editable"));
+    const target = attach
+        ? existing && action === "apply"
+            ? { ...existing, metadata: { ...existing.metadata } }
+            : existing
+        : action === "workflow"
+          ? createCanvasNode(CanvasNodeType.Image, { x: center.x + 230, y: center.y }, { prompt: recipe.prompt, generationMode: "image", generationType: "edit", ...(recipe.aspect ? { size: recipe.aspect, imageSizeSource: "user" } : {}) })
+          : undefined;
     if (target && action === "workflow" && recipe.aspect) {
         const size = imageNodeSizeFromRatio(recipe.aspect);
         if (!size) throw Error(translate("gallery.ratio"));
@@ -34,6 +36,11 @@ export function galleryWorkflow(images: GalleryImage[], recipe: Recipe, center: 
         return { ...node, title, width, height, position: { x: x - width / 2, y: y - height / 2 } };
     });
     const connections = target ? nodes.map((node) => ({ id: crypto.randomUUID(), fromNodeId: node.id, toNodeId: target.id })) : [];
+    if (target && action === "apply") {
+        const spec = readNodeGenerationSpec(target);
+        if (!spec) throw Error(translate("gallery.editable"));
+        target.metadata = { ...target.metadata, ...generationSpecMetadata({ ...spec, prompt: recipe.prompt }) };
+    }
     if (target && action === "workflow") {
         const spec = readNodeGenerationSpec(target)!;
         spec.prompt = recipe.prompt;

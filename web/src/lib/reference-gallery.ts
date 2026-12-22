@@ -29,7 +29,22 @@ export const collections = {
 } as const;
 export type Collection = keyof typeof collections;
 export type Reference = { site: keyof typeof remote | Collection; id: string };
-export type Recipe = { references: Reference[]; prompt: string; aspect?: string; mode: "board" | "multi"; language?: string; framing?: string; angle?: string };
+export type GalleryQuality = "fast" | "hd" | "original";
+export type Recipe = { quality?: GalleryQuality; name?: string; references: Reference[]; prompt: string; aspect?: string; mode: "board" | "multi"; language?: string; framing?: string; angle?: string };
+export type PromptMode = "keep" | "appendPrompt" | "replace";
+export type QuickDestination = {
+    prompt: string;
+    limit: number;
+    apply: (images: import("@/services/reference-gallery").GalleryImage[], recipe: Recipe, mode: PromptMode, imagesOnly: boolean) => void;
+};
+export function mergeGalleryPrompt(current: string, incoming: string, mode: PromptMode) {
+    if (!incoming.trim() || mode === "keep") return current;
+    return mode === "appendPrompt" && current.trim() ? [current, incoming].join("\n\n") : incoming;
+}
+export function estimateGalleryMB(recipe: Recipe) {
+    const mb: Record<string, number> = { portrait: recipe.quality === "original" ? 3.24 : recipe.quality === "fast" ? 0.1 : 0.35, costume: recipe.quality === "original" ? 1 : 0.08, pose: recipe.quality === "fast" ? 0.07 : 0.45, depth: 0.1 };
+    return (recipe.references.reduce((sum, r) => sum + (mb[r.site] ?? 0.18), 0) + (recipe.mode === "board" ? 0.35 : 0)).toFixed(1);
+}
 export function referenceInfo({ site, id }: Reference) {
     if (typeof site !== "string" || typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw Error(translate("gallery.invalidId"));
     if (Object.hasOwn(remote, site)) {
@@ -58,7 +73,17 @@ export function parseRecipe(value: unknown): Recipe {
     });
     if (new Set(references.map((r) => r.site + "/" + r.id)).size !== references.length) throw Error(translate("gallery.duplicate"));
     const label = (s: unknown) => (typeof s === "string" ? s.slice(0, 32) : undefined);
-    return { references, prompt: data.prompt, aspect: data.aspect, mode: data.mode, language: label(data.language), angle: label(data.angle), framing: label(data.framing) };
+    return {
+        ...(typeof data.name === "string" && data.name.trim() ? { name: data.name.trim().slice(0, 80) } : {}),
+        ...(["fast", "hd", "original"].includes(data.quality || "") ? { quality: data.quality } : {}),
+        references,
+        prompt: data.prompt,
+        aspect: data.aspect,
+        mode: data.mode,
+        language: label(data.language),
+        angle: label(data.angle),
+        framing: label(data.framing),
+    };
 }
 export function receiveRecipe(event: MessageEvent, source: Window | null) {
     if (!source || event.source !== source || event.origin !== galleryOrigin || event.data?.type !== "frameisle.gallery" || event.data.version !== 1) return;

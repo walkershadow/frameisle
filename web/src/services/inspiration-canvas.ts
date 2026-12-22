@@ -1,3 +1,5 @@
+import { copyHall, fetchHall } from "@/services/api/hall";
+import { instantiatePublishedCanvas } from "./inspiration-hall";
 import { instantiateCanvasTemplate } from "@/lib/inspirations/canvas-templates";
 import { encodeChannelModel, useConfigStore } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
@@ -5,11 +7,21 @@ import { getActiveUserScope } from "@/lib/user-scope";
 import { useCanvasStore, flushCanvasStorePersistence } from "@/stores/canvas/use-canvas-store";
 import { createCanvasProjectWithRemoteSync, hasRemoteUserDataSyncSession } from "@/services/user-data-sync";
 
-export async function createInspirationCanvas(templateId: string) {
+export async function createInspirationCanvas(templateId: string, edition?: string) {
     const user = useUserStore.getState().user;
     if (!user?.id) throw new Error("请先登录，再使用画布模板");
     if (!useCanvasStore.getState().hydrated || !hasRemoteUserDataSyncSession()) throw new Error("账号画布正在同步，请稍后重试");
     const scope = getActiveUserScope();
+    if (edition) {
+        const template = instantiatePublishedCanvas(await copyHall(templateId, edition));
+        if (scope !== getActiveUserScope()) throw Error("账号已切换");
+        const created = await createCanvasProjectWithRemoteSync(template.title, undefined, { nodes: template.nodes, connections: template.connections });
+        await flushCanvasStorePersistence();
+        if (scope !== getActiveUserScope()) throw Error("账号已切换");
+        return created;
+    }
+    const active = (await fetchHall()).find((row) => row.builtin && row.id === templateId);
+    if (!active || scope !== getActiveUserScope()) throw Error("模板已下架或账号已切换");
     const channels = useConfigStore.getState().config.channels;
     const select = (key: string) => {
         const channel = channels.find((item) => item.models.includes(key));
@@ -24,7 +36,7 @@ export async function createInspirationCanvas(templateId: string) {
             node.metadata = { ...node.metadata, content: new URL(content, window.location.origin).href };
         }
     }
-    const created = await createCanvasProjectWithRemoteSync(template.title, undefined, { nodes: template.nodes, connections: template.connections });
+    const created = await createCanvasProjectWithRemoteSync(active.title, undefined, { nodes: template.nodes, connections: template.connections });
     await flushCanvasStorePersistence();
     if (scope !== getActiveUserScope() || user.id !== useUserStore.getState().user?.id) throw new Error("账号已切换，请在原账号查看新建画布");
     return created;

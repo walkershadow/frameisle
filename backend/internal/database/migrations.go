@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 123
+const CurrentSchemaVersion int64 = 124
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -462,6 +462,18 @@ var schemaMigrations = []migration{
 			}
 		}
 		return tx.AutoMigrate(&model.RewardPolicy{})
+	}},
+	{version: 124, name: "inspiration_publications", checksum: "sha256:inspiration-publications-v124", apply: func(tx *gorm.DB) error {
+		if err := tx.AutoMigrate(&model.InspirationPublication{}); err != nil {
+			return err
+		}
+		for id, title := range map[string]string{"ugc-product": "人物持物 · 日常产品演示", "ugc-kitchen": "厨房操作 · 披萨切片", "ugc-fitness": "健身人物 · 动作开头", "ugc-car": "六角度人物 · 车内自拍"} {
+			item := model.InspirationPublication{ID: id, Kind: "canvas", Title: title, Builtin: true, Visible: true, Edition: "builtin", Tags: "UGC"}
+			if err := tx.Where("id = ?", id).FirstOrCreate(&item).Error; err != nil {
+				return err
+			}
+		}
+		return nil
 	}},
 }
 

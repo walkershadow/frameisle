@@ -1,4 +1,6 @@
 import { translate as translateStudio } from "@/i18n";
+import { hallPrompts, fetchHall, type HallCard } from "@/services/api/hall";
+import { publishedCards } from "@/services/inspiration-hall";
 import { currentLocale } from "@/i18n";
 import { localizeInspiration } from "@/lib/inspirations/localize";
 import { App, Button, Dropdown } from "antd";
@@ -93,10 +95,43 @@ export function InspirationHall({ onUse, onRequireLogin }: { onUse: (item: Creat
     const exportPayload = useInspirationStore((state) => state.exportPayload);
     const importPayload = useInspirationStore((state) => state.importPayload);
 
-    const [catalog, setCatalog] = useState<InspirationCatalog | null>(initialInspirationCatalog);
     const [shouldLoadCatalog, setShouldLoadCatalog] = useState(false);
-    const [loadError, setLoadError] = useState("");
+    const [baseCatalog, setCatalog] = useState<InspirationCatalog | null>(initialInspirationCatalog);
     const [reloadKey, setReloadKey] = useState(0);
+    const [hallError, setHallError] = useState(false);
+    const [publications, setPublications] = useState<HallCard[]>([]);
+    useEffect(() => {
+        if (!shouldLoadCatalog) return;
+        let controller: AbortController | undefined;
+        function refresh() {
+            controller?.abort();
+            const request = new AbortController();
+            controller = request;
+            fetchHall(false, request.signal)
+                .then((items) => {
+                    if (!request.signal.aborted) {
+                        setPublications(items);
+                        setHallError(false);
+                    }
+                })
+                .catch(() => {
+                    if (!request.signal.aborted) {
+                        setPublications([]);
+                        setHallError(true);
+                    }
+                });
+        }
+        refresh();
+        window.addEventListener("focus", refresh);
+        window.addEventListener("hall-updated", refresh);
+        return () => {
+            controller?.abort();
+            window.removeEventListener("focus", refresh);
+            window.removeEventListener("hall-updated", refresh);
+        };
+    }, [shouldLoadCatalog, reloadKey]);
+    const catalog = useMemo(() => baseCatalog && { ...baseCatalog, entries: [...publishedCards(publications), ...baseCatalog.entries.filter((item) => !item.canvasTemplateId)] }, [baseCatalog, publications]);
+    const [loadError, setLoadError] = useState("");
     const [filtersOpen, setFiltersOpen] = useState(false);
     const sectionRef = useRef<HTMLElement>(null);
 
@@ -267,7 +302,7 @@ export function InspirationHall({ onUse, onRequireLogin }: { onUse: (item: Creat
         // 自建条目固定在最前，刚建好的条目不会被打散到后面几页；内置条目按当天顺序轮换，上新排在前面。
         const own = filtered.filter((item) => isCustomInspiration(catalogIdOf(item)));
         const builtIn = filtered.filter((item) => !isCustomInspiration(catalogIdOf(item)));
-        return [...own, ...(sort === "latest" ? orderInspirationsByLatest(builtIn, dayKey) : orderInspirationsForToday(builtIn, dayKey, Date.now()))];
+        return [...own, ...(sort === "latest" ? orderInspirationsByLatest(builtIn, dayKey) : orderInspirationsForToday(builtIn, dayKey, Date.now())).sort((a, b) => (b.hallRank || 0) - (a.hallRank || 0))];
     }, [view, resolved, hiddenItems, debouncedSearch, favorites, source, modeFilter, category, sort, categoryLabel, dayKey]);
     const freshCount = useMemo(() => {
         const now = Date.now();
@@ -305,7 +340,7 @@ export function InspirationHall({ onUse, onRequireLogin }: { onUse: (item: Creat
             const hide = message.loading({ content: currentLocale() === "zh-CN" ? "正在创建画布…" : "Creating canvas…", duration: 0 });
             try {
                 const { createInspirationCanvas } = await import("@/services/inspiration-canvas");
-                const result = await createInspirationCanvas(item.canvasTemplateId);
+                const result = await createInspirationCanvas(item.canvasTemplateId, item.hallEdition);
                 if (result.syncError) message.warning("画布已保存到本地，服务端同步失败，请在画布内重试同步");
                 setDetail(null);
                 navigate(workspacePath(`/canvas/${result.id}`));
@@ -323,7 +358,7 @@ export function InspirationHall({ onUse, onRequireLogin }: { onUse: (item: Creat
         const request = ++detailRequest.current;
         const hide = message.loading({ content: currentLocale() === "zh-CN" ? "正在打开灵感…" : "Loading inspiration…", duration: 0 });
         try {
-            const loaded = await loadInspirationDetail(item);
+            const loaded = item.canvasTemplateId && item.hallEdition ? { ...item, ...(await hallPrompts(item.canvasTemplateId, item.hallEdition)) } : await loadInspirationDetail(item);
             if (request !== detailRequest.current) return;
             const resolved = resolveInspirations([loaded], { ...overlay, custom: [], hidden: [] })[0];
             const complete = isCustomInspiration(catalogIdOf(item)) ? item : resolved;
@@ -522,6 +557,7 @@ export function InspirationHall({ onUse, onRequireLogin }: { onUse: (item: Creat
             ) : null}
 
             <div className="inspiration-hall-results">
+                {hallError && <WorkspaceErrorState compact title={currentLocale() === "zh-CN" ? "公开灵感暂时无法加载" : "Published inspirations are temporarily unavailable"} onRetry={() => setReloadKey((key) => key + 1)} />}
                 {loadError ? <WorkspaceErrorState title={translateStudio("studioCopy.s80b1cbee27e8")} description={loadError} onRetry={() => setReloadKey((key) => key + 1)} /> : null}
                 {!shouldLoadCatalog ? (
                     <div className="inspiration-hall-deferred" aria-hidden="true" />
@@ -644,7 +680,15 @@ function InspirationCard({
         <article className="inspiration-card">
             <button type="button" className="inspiration-card-open" aria-label={translateStudio("studioCopy.s99719cbeba72", { p0: item.title })} aria-haspopup="dialog" onClick={onOpen}>
                 <span className="inspiration-card-cover">
-                    <InspirationCover key={item.image} image={item.image} />
+                    {item.image ? (
+                        <InspirationCover key={item.image} image={item.image} />
+                    ) : item.previewVideo ? (
+                        <video muted playsInline preload="metadata" className="h-full w-full object-cover" src={item.previewVideo} />
+                    ) : (
+                        <div className="flex h-full items-center overflow-hidden bg-muted p-4 text-left text-sm">
+                            <p className="line-clamp-5">{item.prompt || item.title}</p>
+                        </div>
+                    )}
                     {isFreshInspiration(item, Date.now()) ? <span className="inspiration-card-new">{translateStudio("studioCopy.s3cc493bc5b3b")}</span> : null}
                     {showSources ? <span className="inspiration-card-source">{inspirationSourceOf(item)?.label ?? translateStudio("studioCopy.s44f150c6bfef")}</span> : null}
                 </span>

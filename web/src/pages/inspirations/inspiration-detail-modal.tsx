@@ -66,8 +66,10 @@ export function InspirationDetailModal({
                     <div className="inspiration-detail-cover">
                         {item.previewVideo ? (
                             <video className="h-full w-full object-contain" controls playsInline preload="none" poster={item.image} src={item.previewVideo} aria-label={item.title} />
-                        ) : (
+                        ) : item.image ? (
                             <InspirationCover key={item.image} image={item.image} />
+                        ) : (
+                            <div className="p-6 text-lg">{item.title}</div>
                         )}
                     </div>
 

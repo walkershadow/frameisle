@@ -170,6 +170,7 @@ type Props = {
     emptyDescription?: string;
     footerNote?: string;
     onGallery?: () => void;
+    galleryQuick?: import("@/lib/reference-gallery").QuickDestination;
     loading?: boolean;
     pagination?: { current: number; pageSize: number; total: number; onChange: (page: number, pageSize: number) => void };
     folderActionLabel?: string;
@@ -214,6 +215,7 @@ export function AssetLibraryPickerModal({
     emptyDescription = translate("library.picker.emptyDescription"),
     footerNote,
     onGallery,
+    galleryQuick,
     loading = false,
     pagination,
     folderActionLabel = translate("library.picker.folderAction"),
@@ -939,7 +941,8 @@ export function AssetLibraryPickerModal({
             </div>
             {open && galleryOpen && canPickGallery && (
                 <ReferenceGallery
-                    limit={multiple ? undefined : 1}
+                    quick={galleryQuick}
+                    limit={galleryQuick?.limit ?? (multiple ? undefined : 1)}
                     onClose={() => setGalleryOpen(false)}
                     onAssetsAdded={(ids) => {
                         const assets = new Map(useAssetStore.getState().assets.map((asset) => [asset.id, asset]));

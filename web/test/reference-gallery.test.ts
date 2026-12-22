@@ -1,6 +1,6 @@
 import { test, expect, describe } from "bun:test";
 import { existsSync } from "node:fs";
-import { collections, galleryOrigin, parseRecipe, receiveRecipe, referenceInfo, stageRecipe, takeRecipe, type Collection } from "../src/lib/reference-gallery";
+import { collections, galleryOrigin, mergeGalleryPrompt, parseRecipe, receiveRecipe, referenceInfo, stageRecipe, takeRecipe, type Collection } from "../src/lib/reference-gallery";
 import { galleryWorkflow } from "../src/lib/canvas/gallery-workflow";
 import { ensureMediaNodeMinimumSize } from "../src/lib/canvas/canvas-node-size";
 import { getCanvasNodesBounds, viewportForBounds } from "../src/lib/canvas/canvas-viewport";
@@ -19,6 +19,22 @@ const recipe = parseRecipe({
 });
 const images = recipe.references.map((r, i) => ({ title: r.site, uploaded: { url: "/api/resources/" + i, storageKey: "resource:" + i, width: 400, height: 800, bytes: 123, mimeType: "image/png" } }));
 describe("reference gallery", () => {
+    test("preserves prompt on empty input and honors explicit merge policy", () => {
+        expect(mergeGalleryPrompt("old", "new", "appendPrompt")).toBe("old\n\nnew");
+        expect(mergeGalleryPrompt("old", "new", "keep")).toBe("old");
+        expect(mergeGalleryPrompt("old", "new", "replace")).toBe("new");
+        expect(mergeGalleryPrompt("old", " ", "replace")).toBe("old");
+        expect(parseRecipe({ ...recipe, name: "  Look 1 ", quality: "fast" })).toEqual({ ...recipe, name: "Look 1", quality: "fast" });
+    });
+    test("apply updates a copy of the selected node and rejects locked targets", () => {
+        const center = { x: 0, y: 0 };
+        const target = galleryWorkflow(images, recipe, center, "workflow").target!;
+        const updated = galleryWorkflow(images, { ...recipe, prompt: "new" }, center, "apply", target).target!;
+        expect(updated.id).toBe(target.id);
+        expect(readNodeGenerationSpec(updated)?.prompt).toBe("new");
+        expect(readNodeGenerationSpec(target)?.prompt).toBe(recipe.prompt);
+        expect(() => galleryWorkflow(images, recipe, center, "apply", { ...target, metadata: { locked: true } })).toThrow();
+    });
     test("three real-size references stay separated and visible after reload", () => {
         const draft = galleryWorkflow(images.slice(0, 3), { ...recipe, references: recipe.references.slice(0, 3) }, { x: 0, y: 0 }, "workflow");
         const view = viewportForBounds(getCanvasNodesBounds(draft.nodes)!, { width: 1440, height: 960 });

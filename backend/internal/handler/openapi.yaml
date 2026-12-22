@@ -3103,6 +3103,140 @@ paths:
           description: 信封 data 仅包含 welcomeEnabled 布尔值，默认 true；Cache-Control 为 no-store
         "500":
           description: 配置读取失败
+  /admin/official-asset-recommendations/{id}/review:
+    patch:
+      tags: [admin]
+      summary: 审核官方素材推荐或灵感投稿
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [approve, reject, changes_requested] }
+                reviewerNote: { type: string, description: 退回或拒绝时必填 }
+                expectedUpdatedAt: { type: string, format: date-time, description: 灵感投稿审核必填，原样传入待审记录的 updatedAt }
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
+  /public/inspirations/hall:
+    get:
+      tags: [inspirations]
+      summary: 公开灵感与内置模板的上架列表
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
+  /public/inspirations/hall/{id}/{edition}:
+    get:
+      tags: [inspirations]
+      summary: 读取指定上架版本的节点提示词
+      security: []
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: edition, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
+  /public/inspirations/hall/{id}/{edition}/{slot}:
+    get:
+      tags: [inspirations]
+      summary: 读取已公开的指定媒体
+      security: []
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: edition, required: true, schema: { type: string } }
+        - { in: path, name: slot, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: 已公开的媒体流 }
+  /inspirations/hall/preview:
+    post:
+      tags: [inspirations]
+      summary: 预览本人素材或画布的公开快照
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, id]
+              properties:
+                title: { type: string, maxLength: 160 }
+                description: { type: string, maxLength: 1000 }
+                tags: { type: string, maxLength: 240 }
+                source: { type: string, enum: [asset, canvas] }
+                id: { type: string }
+                prompt: { type: string, maxLength: 16000 }
+                anonymous: { type: boolean }
+                omitMedia: { type: boolean }
+                cover: { type: integer, minimum: 0 }
+                consentVersion: { type: string, enum: [commercial-use-v1] }
+                digest: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
+  /inspirations/hall/submit:
+    post:
+      tags: [inspirations]
+      summary: 提交授权快照，管理员直接发布
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, id, consentVersion, digest]
+              properties:
+                title: { type: string, maxLength: 160 }
+                description: { type: string, maxLength: 1000 }
+                tags: { type: string, maxLength: 240 }
+                source: { type: string, enum: [asset, canvas] }
+                id: { type: string }
+                prompt: { type: string, maxLength: 16000 }
+                anonymous: { type: boolean }
+                omitMedia: { type: boolean }
+                cover: { type: integer, minimum: 0 }
+                consentVersion: { type: string, enum: [commercial-use-v1] }
+                digest: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
+  /inspirations/hall/{id}/{edition}/copy:
+    post:
+      tags: [inspirations]
+      summary: 复制公开画布快照和媒体到个人空间
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: edition, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
+  /admin/inspirations/hall:
+    get:
+      tags: [inspirations, admin]
+      summary: 管理灵感列表，含已下架条目
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
+  /admin/inspirations/hall/{id}:
+    patch:
+      tags: [inspirations, admin]
+      summary: 编辑灵感元数据、排序及上下架
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [edition, title, visible, rank]
+              properties:
+                title: { type: string, maxLength: 160 }
+                description: { type: string, maxLength: 1000 }
+                tags: { type: string, maxLength: 240 }
+                edition: { type: string }
+                visible: { type: boolean }
+                rank: { type: integer, minimum: 0, maximum: 9999 }
+      responses:
+        "200": { $ref: "#/components/responses/Envelope" }
   /public/inspirations/feed:
     get:
       tags: [inspirations]
@@ -5384,6 +5518,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /resources/gallery:
+    servers: *workspaceContentServers
+    post:
+      tags: [resources]
+      summary: 导入受信图库图片或按工作区资源顺序合成编号参考板
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [site, quality]
+              properties:
+                site: { type: string, enum: [portrait, costume, pose, depth, board] }
+                quality: { type: string, enum: [fast, hd, original] }
+                id: { type: string, pattern: "^[a-zA-Z0-9_-]{1,100}$", description: 非 board 必填 }
+                resources:
+                  description: 仅 board 必填
+                  type: array
+                  minItems: 1
+                  maxItems: 8
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        "200":
+          $ref: "#/components/responses/Envelope"
   /resources/access:
     servers: *workspaceContentServers
     post:

@@ -17,6 +17,7 @@ export type OfficialAssetRecommendation = {
     reviewedAt?: string;
     createdAt: string;
     updatedAt: string;
+    hall?: import("./hall").HallSnapshot;
     assetKind?: string;
     assetTitle?: string;
     assetDescription?: string;
@@ -63,6 +64,7 @@ export async function reviewOfficialAssetRecommendation(
     id: string,
     body: {
         action: "approve" | "reject" | "changes_requested";
+        expectedUpdatedAt?: string;
         reviewerNote?: string;
         title?: string;
         description?: string;

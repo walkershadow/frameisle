@@ -1,0 +1,40 @@
+import { http } from "@/services/api/request";
+import type { CanvasNodeData } from "@/types/canvas";
+export type HallSource = { id: string; source: "asset" | "canvas" };
+export type HallInput = HallSource & { title?: string; description?: string; tags?: string; prompt?: string; anonymous?: boolean; omitMedia?: boolean; cover?: number };
+export type HallSnapshot = {
+    kind: string;
+    author: string;
+    description: string;
+    tags: string;
+    prompt: string;
+    cover: number;
+    nodes?: (CanvasNodeData & { slot: number; bindings?: { nodeId: string; role: import("@/lib/canvas/generation-contract").ReferenceBinding["role"]; order: number }[] })[];
+    connections?: { fromNodeId: string; toNodeId: string }[];
+    representations?: { resourceId: string; kind: string }[];
+};
+export type HallPreview = HallSnapshot & { digest: string; title: string; status?: string; note?: string };
+export type HallCard = {
+    id: string;
+    kind: "image" | "video" | "text" | "canvas";
+    title: string;
+    description: string;
+    tags: string;
+    author: string;
+    visible: boolean;
+    rank: number;
+    edition: string;
+    builtin: boolean;
+    prompt: string;
+    cover: number;
+    coverKind?: string;
+    count: number;
+    updatedAt: string;
+};
+export const hallPrompts = (id: string, edition: string) => http.get<{ prompt: string }>("/public/inspirations/hall/" + encodeURIComponent(id) + "/" + encodeURIComponent(edition));
+export const previewHall = (input: HallInput) => http.post<HallPreview>("/inspirations/hall/preview", input);
+export const submitHall = (input: HallInput, digest: string) => http.post<{ status: string }>("/inspirations/hall/submit", { ...input, digest, consentVersion: "commercial-use-v1" });
+export const fetchHall = (admin = false, signal?: AbortSignal) => http.get<HallCard[]>(admin ? "/admin/inspirations/hall" : "/public/inspirations/hall", { signal });
+export const editHall = (item: HallCard) =>
+    http.patch<boolean>("/admin/inspirations/hall/" + encodeURIComponent(item.id), { title: item.title, description: item.description, tags: item.tags, rank: item.rank, visible: item.visible, edition: item.edition });
+export const copyHall = (id: string, edition: string) => http.post<HallPreview>("/inspirations/hall/" + encodeURIComponent(id) + "/" + encodeURIComponent(edition) + "/copy", {});

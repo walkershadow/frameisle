@@ -1,4 +1,6 @@
-import { App, Button, Form, Image, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { HallManagement } from "./hall-management";
+import { HallSummary } from "@/components/hall-publish";
+import { Tabs, App, Button, Form, Image, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminPageFrame } from "./components/admin-shell";
@@ -126,17 +128,19 @@ function EntityCardPreview({ large = false }: { large?: boolean }) {
 export default function OfficialAssetRecommendationsPage() {
     const { message } = App.useApp();
     const client = useQueryClient();
+    const [tab, setTab] = useState("queue");
+    const [page, setPage] = useState(1);
     const [status, setStatus] = useState<OfficialAssetRecommendationStatus | "all">("pending");
     const [reviewing, setReviewing] = useState<{ row: OfficialAssetRecommendation; action: "reject" | "changes_requested" } | null>(null);
     const [note, setNote] = useState("");
     const [publishTarget, setPublishTarget] = useState<OfficialAssetRecommendation | null>(null);
     const [detailLoading, setDetailLoading] = useState(false);
     const [publishForm] = Form.useForm<PublishFormValues>();
-    const query = useQuery({ queryKey: ["admin-official-asset-recommendations", status], queryFn: () => fetchAdminOfficialAssetRecommendations({ status, page: 1, pageSize: 50 }) });
+    const query = useQuery({ queryKey: ["admin-official-asset-recommendations", status, page], queryFn: () => fetchAdminOfficialAssetRecommendations({ status, page, pageSize: 50 }) });
     const rows = query.data?.items || [];
     const review = async (row: OfficialAssetRecommendation, action: "approve" | "reject" | "changes_requested", reviewerNote = "") => {
-        await reviewOfficialAssetRecommendation(row.id, { action, reviewerNote: reviewerNote.trim() || undefined });
-        message.success(action === "approve" ? "已发布到官方素材库" : action === "reject" ? "已拒绝推荐" : "已退回补充");
+        await reviewOfficialAssetRecommendation(row.id, { action, expectedUpdatedAt: row.hall ? row.updatedAt : undefined, reviewerNote: reviewerNote.trim() || undefined });
+        message.success(action === "approve" ? (row.hall ? "已发布到灵感大厅" : "已发布到官方素材库") : action === "reject" ? "已拒绝推荐" : "已退回补充");
         await client.invalidateQueries({ queryKey: ["admin-official-asset-recommendations"] });
     };
     const openPublish = async (row: OfficialAssetRecommendation) => {
@@ -144,6 +148,7 @@ export default function OfficialAssetRecommendationsPage() {
         try {
             const detail = await fetchAdminOfficialAssetRecommendation(row.id);
             setPublishTarget(detail);
+            if (detail.hall) return;
             row = detail;
         } catch (error) {
             message.error(error instanceof Error ? error.message : "无法读取推荐详情");
@@ -180,200 +185,239 @@ export default function OfficialAssetRecommendationsPage() {
         await client.invalidateQueries({ queryKey: ["admin-official-asset-recommendations"] });
     };
     return (
-        <AdminPageFrame title="素材推荐审核" description="审核用户推荐的图片、视频、音频和角色卡；通过后复用原资源，不复制文件。">
-            <div className="mb-4 flex items-center justify-between gap-3">
-                <Typography.Text type="secondary">待审核推荐会保留原素材，审核结果可追溯。</Typography.Text>
-                <Select
-                    value={status}
-                    onChange={setStatus}
-                    options={[
-                        { value: "pending", label: "待审核" },
-                        { value: "changes_requested", label: "需补充" },
-                        { value: "approved", label: "已通过" },
-                        { value: "rejected", label: "已拒绝" },
-                        { value: "all", label: "全部" },
-                    ]}
-                />
-            </div>
-            <Table
-                rowKey="id"
-                loading={query.isLoading}
-                dataSource={rows}
-                pagination={false}
-                columns={[
-                    {
-                        title: "素材",
-                        render: (_: unknown, row: OfficialAssetRecommendation) => (
-                            <Space align="start">
-                                {row.assetPreviewUrl && isImageRecommendation(row) ? (
-                                    <Image width={64} height={64} preview src={adminResourceFileUrl(row.assetResourceId || "")} style={{ objectFit: "cover", borderRadius: 8 }} />
-                                ) : row.assetPreviewUrl && isVideoRecommendation(row) ? (
-                                    <video src={adminResourceFileUrl(row.assetResourceId || "")} preload="metadata" muted playsInline aria-label="视频预览" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8 }} />
-                                ) : row.assetPreviewUrl && isEntityRecommendation(row) ? (
-                                    <Image width={64} height={64} preview src={adminResourceFileUrl(row.assetResourceId || "")} style={{ objectFit: "cover", borderRadius: 8 }} />
-                                ) : isEntityKind(row) ? (
-                                    <EntityCardPreview />
-                                ) : (
-                                    <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">{recommendationKindLabel(row)}</div>
-                                )}
-                                <Space direction="vertical" size={0}>
-                                    <Typography.Text strong>{row.assetTitle || row.title}</Typography.Text>
-                                    <Typography.Text type="secondary">
-                                        {recommendationKindLabel(row)} · {row.assetId}
-                                    </Typography.Text>
-                                </Space>
-                            </Space>
-                        ),
-                    },
-                    { title: "推荐说明", dataIndex: "note", render: (value: string) => value || "—" },
-                    { title: "状态", dataIndex: "status", render: (value: OfficialAssetRecommendationStatus) => <Tag color={statusColor[value]}>{statusLabel[value]}</Tag> },
-                    { title: "提交时间", dataIndex: "createdAt", render: (value: string) => new Date(value).toLocaleString() },
-                    {
-                        title: "操作",
-                        render: (_: unknown, row: OfficialAssetRecommendation) =>
-                            row.status === "pending" || row.status === "changes_requested" ? (
-                                <Space>
-                                    <Button type="primary" onClick={() => openPublish(row)}>
-                                        查看详情
-                                    </Button>
-                                    <Button
-                                        onClick={() => {
-                                            setReviewing({ row, action: "changes_requested" });
-                                            setNote("");
-                                        }}
-                                    >
-                                        退回补充
-                                    </Button>
-                                    <Button
-                                        danger
-                                        onClick={() => {
-                                            setReviewing({ row, action: "reject" });
-                                            setNote("");
-                                        }}
-                                    >
-                                        拒绝
-                                    </Button>
-                                </Space>
-                            ) : (
-                                <Typography.Text type="secondary">已处理</Typography.Text>
-                            ),
-                    },
+        <AdminPageFrame title="素材推荐审核" description="审核官方素材和灵感投稿，管理灵感大厅的已发布内容。">
+            <Tabs
+                activeKey={tab}
+                onChange={setTab}
+                items={[
+                    { key: "queue", label: "推荐审核" },
+                    { key: "hall", label: "灵感大厅管理" },
                 ]}
             />
-            <Modal open={Boolean(publishTarget) || detailLoading} title="查看素材推荐详情" footer={null} onCancel={() => setPublishTarget(null)} destroyOnClose confirmLoading={detailLoading}>
-                {publishTarget?.assetPreviewUrl && isImageRecommendation(publishTarget) ? (
-                    <div className="mb-4 flex justify-center">
-                        <Image src={adminResourceFileUrl(publishTarget.assetResourceId || "")} style={{ maxHeight: 240, maxWidth: "100%", objectFit: "contain", borderRadius: 8 }} />
+            {tab === "hall" ? (
+                <HallManagement />
+            ) : (
+                <>
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                        <Typography.Text type="secondary">待审核推荐会保留原素材，审核结果可追溯。</Typography.Text>
+                        <Select
+                            value={status}
+                            onChange={(value) => {
+                                setPage(1);
+                                setStatus(value);
+                            }}
+                            options={[
+                                { value: "pending", label: "待审核" },
+                                { value: "changes_requested", label: "需补充" },
+                                { value: "approved", label: "已通过" },
+                                { value: "rejected", label: "已拒绝" },
+                                { value: "all", label: "全部" },
+                            ]}
+                        />
                     </div>
-                ) : null}
-                {publishTarget && isEntityKind(publishTarget) && publishTarget.characterSnapshot ? (
-                    <div className="mb-4">
-                        {publishTarget.characterSnapshotSource === "current" ? <Typography.Paragraph type="warning">此历史推荐没有提交快照，以下是原角色卡当前资料，可能与提交时不同。</Typography.Paragraph> : null}
-                        {publishTarget.characterSnapshot.version !== undefined ? (
-                            <Typography.Paragraph type="secondary">
-                                提交版本：v{publishTarget.characterSnapshot.version} · 视觉状态：{publishTarget.characterSnapshot.visualStatus || "—"} · 声音状态：{publishTarget.characterSnapshot.voiceStatus || "—"}
-                            </Typography.Paragraph>
-                        ) : null}
-                        {publishTarget.characterSnapshot.partialReasons?.length ? <Typography.Paragraph type="warning">部分资料：{publishTarget.characterSnapshot.partialReasons.join("；")}</Typography.Paragraph> : null}
-                        <Typography.Title level={5}>角色图片</Typography.Title>
-                        <Image.PreviewGroup>
-                            <div className="flex flex-wrap gap-2">
-                                {uniqueCharacterImages(publishTarget.characterSnapshot.images).map((image) => (
-                                    <Image key={image.resourceId} width={120} height={120} src={adminResourceFileUrl(image.resourceId || "")} alt={image.role || "角色图片"} style={{ objectFit: "cover", borderRadius: 8 }} />
-                                ))}
-                            </div>
-                        </Image.PreviewGroup>
-                        {publishTarget.characterSnapshot.representations?.some((item) => item.failureReason) ? (
-                            <Typography.Paragraph type="danger">
-                                失败项：
-                                {publishTarget.characterSnapshot.representations
-                                    .filter((item) => item.failureReason)
-                                    .map((item) => item.failureReason)
-                                    .join("；")}
-                            </Typography.Paragraph>
-                        ) : null}
-                        <Typography.Title level={5}>角色设定</Typography.Title>
-                        <CharacterDefinition definition={publishTarget.characterSnapshot.definition} />
-                        {publishTarget.characterSnapshot.voice ? (
-                            <>
-                                <Typography.Title level={5}>声音资料</Typography.Title>
-                                <Typography.Paragraph>
-                                    {[publishTarget.characterSnapshot.voice.profile.name, publishTarget.characterSnapshot.voice.profile.language, publishTarget.characterSnapshot.voice.profile.timbre, publishTarget.characterSnapshot.voice.instructions]
-                                        .filter(Boolean)
-                                        .join(" · ")}
-                                </Typography.Paragraph>
-                                {publishTarget.characterSnapshot.voice.profile.sampleResourceId ? <audio controls preload="metadata" src={adminResourceFileUrl(publishTarget.characterSnapshot.voice.profile.sampleResourceId)} /> : null}
-                            </>
-                        ) : (
-                            <Typography.Text type="secondary">未绑定声音</Typography.Text>
-                        )}
-                    </div>
-                ) : null}
-                {publishTarget && isEntityKind(publishTarget) && !publishTarget.characterSnapshot ? <Typography.Paragraph type="warning">无法读取角色完整资料，请勿发布；请联系推荐人重新提交。</Typography.Paragraph> : null}
-                {publishTarget?.assetPreviewUrl && isVideoRecommendation(publishTarget) ? (
-                    <div className="mb-4 flex justify-center">
-                        <video controls preload="metadata" src={adminResourceFileUrl(publishTarget.assetResourceId || "")} style={{ maxHeight: 320, maxWidth: "100%", borderRadius: 8 }} aria-label="审核视频预览" />
-                    </div>
-                ) : null}
-                {publishTarget && !publishTarget.assetPreviewUrl && isEntityKind(publishTarget) ? (
-                    <div className="mb-4 flex justify-center">
-                        <EntityCardPreview large />
-                    </div>
-                ) : null}
-                {publishTarget ? (
-                    publishTarget.consentVersion === "commercial-use-v1" && publishTarget.consentAt ? (
-                        <Typography.Paragraph>授权已确认（含商业用途） · {new Date(publishTarget.consentAt).toLocaleString()}</Typography.Paragraph>
-                    ) : (
-                        <Typography.Paragraph type="warning">尚未确认授权，请退回并让推荐人重新提交。</Typography.Paragraph>
-                    )
-                ) : null}
-                <Typography.Paragraph type="secondary">确认发布后复用原素材资源，不为用户复制文件；以下信息将写入官方素材库。</Typography.Paragraph>
-                <Form form={publishForm} layout="vertical" onFinish={(values) => void submitPublish(values)}>
-                    <Form.Item name="title" label="名称" rules={[{ required: true, message: "请输入素材名称" }]}>
-                        <Input maxLength={240} />
-                    </Form.Item>
-                    <Form.Item name="description" label="基本描述">
-                        <Input.TextArea rows={3} maxLength={500} showCount />
-                    </Form.Item>
-                    <Form.Item name="category" label="分类" rules={[{ required: true }]}>
-                        <Select options={ASSET_CATEGORY_OPTIONS} />
-                    </Form.Item>
-                    <Form.Item name="tagsText" label="标签" extra={publishTarget?.assetTags?.length ? "默认带入原素材当前标签，可修改。" : undefined}>
-                        <Input placeholder="多个标签用逗号或换行分隔" maxLength={800} />
-                    </Form.Item>
-                    <Form.Item name="licenseNote" label="授权说明">
-                        <Input.TextArea rows={2} maxLength={500} readOnly />
-                    </Form.Item>
-                    <details className="mb-4">
-                        <summary className="cursor-pointer">更多信息</summary>
-                        <div className="pt-4">
-                            <Form.Item name="sourceName" label="来源名称">
-                                <Input maxLength={240} />
-                            </Form.Item>
-                            <Form.Item name="sourceUrl" label="来源链接">
-                                <Input maxLength={500} />
-                            </Form.Item>
-                            <Form.Item name="usageNote" label="使用说明">
-                                <Input.TextArea rows={2} maxLength={500} />
-                            </Form.Item>
+                    <Table
+                        rowKey="id"
+                        loading={query.isLoading}
+                        dataSource={rows}
+                        pagination={{ current: page, total: query.data?.total, pageSize: 50, showSizeChanger: false, onChange: setPage }}
+                        columns={[
+                            {
+                                title: "素材",
+                                render: (_: unknown, row: OfficialAssetRecommendation) => (
+                                    <Space align="start">
+                                        {row.assetPreviewUrl && isImageRecommendation(row) ? (
+                                            <Image width={64} height={64} preview src={adminResourceFileUrl(row.assetResourceId || "")} style={{ objectFit: "cover", borderRadius: 8 }} />
+                                        ) : row.assetPreviewUrl && isVideoRecommendation(row) ? (
+                                            <video src={adminResourceFileUrl(row.assetResourceId || "")} preload="metadata" muted playsInline aria-label="视频预览" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8 }} />
+                                        ) : row.assetPreviewUrl && isEntityRecommendation(row) ? (
+                                            <Image width={64} height={64} preview src={adminResourceFileUrl(row.assetResourceId || "")} style={{ objectFit: "cover", borderRadius: 8 }} />
+                                        ) : isEntityKind(row) ? (
+                                            <EntityCardPreview />
+                                        ) : (
+                                            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">{recommendationKindLabel(row)}</div>
+                                        )}
+                                        <Space direction="vertical" size={0}>
+                                            <Typography.Text strong>{row.assetTitle || row.title}</Typography.Text>
+                                            <Typography.Text type="secondary">{row.hall ? "灵感大厅 · " + row.hall.kind : recommendationKindLabel(row) + " · " + row.assetId}</Typography.Text>
+                                        </Space>
+                                    </Space>
+                                ),
+                            },
+                            { title: "推荐说明", dataIndex: "note", render: (value: string) => value || "—" },
+                            { title: "状态", dataIndex: "status", render: (value: OfficialAssetRecommendationStatus) => <Tag color={statusColor[value]}>{statusLabel[value]}</Tag> },
+                            { title: "提交时间", dataIndex: "createdAt", render: (value: string) => new Date(value).toLocaleString() },
+                            {
+                                title: "操作",
+                                render: (_: unknown, row: OfficialAssetRecommendation) =>
+                                    row.status === "pending" || (!row.hall && row.status === "changes_requested") ? (
+                                        <Space>
+                                            <Button type="primary" onClick={() => openPublish(row)}>
+                                                查看详情
+                                            </Button>
+                                            <Button
+                                                onClick={() => {
+                                                    setReviewing({ row, action: "changes_requested" });
+                                                    setNote("");
+                                                }}
+                                            >
+                                                退回补充
+                                            </Button>
+                                            <Button
+                                                danger
+                                                onClick={() => {
+                                                    setReviewing({ row, action: "reject" });
+                                                    setNote("");
+                                                }}
+                                            >
+                                                拒绝
+                                            </Button>
+                                        </Space>
+                                    ) : (
+                                        <Typography.Text type="secondary">已处理</Typography.Text>
+                                    ),
+                            },
+                        ]}
+                    />
+                </>
+            )}
+            {publishTarget?.hall ? (
+                <Modal
+                    open
+                    title={"灵感投稿 · " + publishTarget.title}
+                    onCancel={() => setPublishTarget(null)}
+                    okText="通过并发布到灵感大厅"
+                    onOk={async () => {
+                        try {
+                            await review(publishTarget, "approve");
+                            setPublishTarget(null);
+                            window.dispatchEvent(new Event("hall-updated"));
+                        } catch (e) {
+                            message.error(e instanceof Error ? e.message : "审核失败");
+                        }
+                    }}
+                >
+                    <HallSummary item={publishTarget.hall} admin />
+                </Modal>
+            ) : (
+                <Modal open={Boolean(publishTarget) || detailLoading} title="查看素材推荐详情" footer={null} onCancel={() => setPublishTarget(null)} destroyOnClose confirmLoading={detailLoading}>
+                    {publishTarget?.assetPreviewUrl && isImageRecommendation(publishTarget) ? (
+                        <div className="mb-4 flex justify-center">
+                            <Image src={adminResourceFileUrl(publishTarget.assetResourceId || "")} style={{ maxHeight: 240, maxWidth: "100%", objectFit: "contain", borderRadius: 8 }} />
                         </div>
-                    </details>
-                    <Space style={{ display: "flex", justifyContent: "flex-end" }}>
-                        <Button onClick={() => setPublishTarget(null)}>取消</Button>
-                        <Button type="primary" htmlType="submit" disabled={!publishTarget || publishTarget.consentVersion !== "commercial-use-v1" || !publishTarget.consentAt}>
-                            确认发布
-                        </Button>
-                    </Space>
-                </Form>
-            </Modal>
+                    ) : null}
+                    {publishTarget && isEntityKind(publishTarget) && publishTarget.characterSnapshot ? (
+                        <div className="mb-4">
+                            {publishTarget.characterSnapshotSource === "current" ? <Typography.Paragraph type="warning">此历史推荐没有提交快照，以下是原角色卡当前资料，可能与提交时不同。</Typography.Paragraph> : null}
+                            {publishTarget.characterSnapshot.version !== undefined ? (
+                                <Typography.Paragraph type="secondary">
+                                    提交版本：v{publishTarget.characterSnapshot.version} · 视觉状态：{publishTarget.characterSnapshot.visualStatus || "—"} · 声音状态：{publishTarget.characterSnapshot.voiceStatus || "—"}
+                                </Typography.Paragraph>
+                            ) : null}
+                            {publishTarget.characterSnapshot.partialReasons?.length ? <Typography.Paragraph type="warning">部分资料：{publishTarget.characterSnapshot.partialReasons.join("；")}</Typography.Paragraph> : null}
+                            <Typography.Title level={5}>角色图片</Typography.Title>
+                            <Image.PreviewGroup>
+                                <div className="flex flex-wrap gap-2">
+                                    {uniqueCharacterImages(publishTarget.characterSnapshot.images).map((image) => (
+                                        <Image key={image.resourceId} width={120} height={120} src={adminResourceFileUrl(image.resourceId || "")} alt={image.role || "角色图片"} style={{ objectFit: "cover", borderRadius: 8 }} />
+                                    ))}
+                                </div>
+                            </Image.PreviewGroup>
+                            {publishTarget.characterSnapshot.representations?.some((item) => item.failureReason) ? (
+                                <Typography.Paragraph type="danger">
+                                    失败项：
+                                    {publishTarget.characterSnapshot.representations
+                                        .filter((item) => item.failureReason)
+                                        .map((item) => item.failureReason)
+                                        .join("；")}
+                                </Typography.Paragraph>
+                            ) : null}
+                            <Typography.Title level={5}>角色设定</Typography.Title>
+                            <CharacterDefinition definition={publishTarget.characterSnapshot.definition} />
+                            {publishTarget.characterSnapshot.voice ? (
+                                <>
+                                    <Typography.Title level={5}>声音资料</Typography.Title>
+                                    <Typography.Paragraph>
+                                        {[publishTarget.characterSnapshot.voice.profile.name, publishTarget.characterSnapshot.voice.profile.language, publishTarget.characterSnapshot.voice.profile.timbre, publishTarget.characterSnapshot.voice.instructions]
+                                            .filter(Boolean)
+                                            .join(" · ")}
+                                    </Typography.Paragraph>
+                                    {publishTarget.characterSnapshot.voice.profile.sampleResourceId ? <audio controls preload="metadata" src={adminResourceFileUrl(publishTarget.characterSnapshot.voice.profile.sampleResourceId)} /> : null}
+                                </>
+                            ) : (
+                                <Typography.Text type="secondary">未绑定声音</Typography.Text>
+                            )}
+                        </div>
+                    ) : null}
+                    {publishTarget && isEntityKind(publishTarget) && !publishTarget.characterSnapshot ? <Typography.Paragraph type="warning">无法读取角色完整资料，请勿发布；请联系推荐人重新提交。</Typography.Paragraph> : null}
+                    {publishTarget?.assetPreviewUrl && isVideoRecommendation(publishTarget) ? (
+                        <div className="mb-4 flex justify-center">
+                            <video controls preload="metadata" src={adminResourceFileUrl(publishTarget.assetResourceId || "")} style={{ maxHeight: 320, maxWidth: "100%", borderRadius: 8 }} aria-label="审核视频预览" />
+                        </div>
+                    ) : null}
+                    {publishTarget && !publishTarget.assetPreviewUrl && isEntityKind(publishTarget) ? (
+                        <div className="mb-4 flex justify-center">
+                            <EntityCardPreview large />
+                        </div>
+                    ) : null}
+                    {publishTarget ? (
+                        publishTarget.consentVersion === "commercial-use-v1" && publishTarget.consentAt ? (
+                            <Typography.Paragraph>授权已确认（含商业用途） · {new Date(publishTarget.consentAt).toLocaleString()}</Typography.Paragraph>
+                        ) : (
+                            <Typography.Paragraph type="warning">尚未确认授权，请退回并让推荐人重新提交。</Typography.Paragraph>
+                        )
+                    ) : null}
+                    <Typography.Paragraph type="secondary">确认发布后复用原素材资源，不为用户复制文件；以下信息将写入官方素材库。</Typography.Paragraph>
+                    <Form form={publishForm} layout="vertical" onFinish={(values) => void submitPublish(values)}>
+                        <Form.Item name="title" label="名称" rules={[{ required: true, message: "请输入素材名称" }]}>
+                            <Input maxLength={240} />
+                        </Form.Item>
+                        <Form.Item name="description" label="基本描述">
+                            <Input.TextArea rows={3} maxLength={500} showCount />
+                        </Form.Item>
+                        <Form.Item name="category" label="分类" rules={[{ required: true }]}>
+                            <Select options={ASSET_CATEGORY_OPTIONS} />
+                        </Form.Item>
+                        <Form.Item name="tagsText" label="标签" extra={publishTarget?.assetTags?.length ? "默认带入原素材当前标签，可修改。" : undefined}>
+                            <Input placeholder="多个标签用逗号或换行分隔" maxLength={800} />
+                        </Form.Item>
+                        <Form.Item name="licenseNote" label="授权说明">
+                            <Input.TextArea rows={2} maxLength={500} readOnly />
+                        </Form.Item>
+                        <details className="mb-4">
+                            <summary className="cursor-pointer">更多信息</summary>
+                            <div className="pt-4">
+                                <Form.Item name="sourceName" label="来源名称">
+                                    <Input maxLength={240} />
+                                </Form.Item>
+                                <Form.Item name="sourceUrl" label="来源链接">
+                                    <Input maxLength={500} />
+                                </Form.Item>
+                                <Form.Item name="usageNote" label="使用说明">
+                                    <Input.TextArea rows={2} maxLength={500} />
+                                </Form.Item>
+                            </div>
+                        </details>
+                        <Space style={{ display: "flex", justifyContent: "flex-end" }}>
+                            <Button onClick={() => setPublishTarget(null)}>取消</Button>
+                            <Button type="primary" htmlType="submit" disabled={!publishTarget || publishTarget.consentVersion !== "commercial-use-v1" || !publishTarget.consentAt}>
+                                确认发布
+                            </Button>
+                        </Space>
+                    </Form>
+                </Modal>
+            )}
             <Modal
                 open={Boolean(reviewing)}
                 title={reviewing?.action === "reject" ? "拒绝推荐" : "退回补充"}
                 onCancel={() => setReviewing(null)}
                 onOk={async () => {
                     if (!reviewing) return;
-                    await review(reviewing.row, reviewing.action, note);
-                    setReviewing(null);
+                    try {
+                        await review(reviewing.row, reviewing.action, note);
+                        setReviewing(null);
+                    } catch (e) {
+                        message.error(e instanceof Error ? e.message : "审核失败");
+                    }
                 }}
                 okText="确认"
                 cancelText="取消"

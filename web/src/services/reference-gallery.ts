@@ -1,12 +1,12 @@
 import { translate } from "@/i18n";
 import localforage from "localforage";
 import { assertCurrentUserSession, captureUserSession, scopedStorageKey } from "@/lib/user-scope";
-import { parseRecipe, referenceInfo, type Recipe, type Reference } from "@/lib/reference-gallery";
+import { collections, parseRecipe, referenceInfo, type Recipe, type Reference } from "@/lib/reference-gallery";
 import { uploadImage, type UploadedImage } from "@/services/image-storage";
-import { getResourceAccess, resourceFileUrl, resourceIdFromStorageKey } from "@/services/api/resources";
+import { importGalleryResource, resourceStorageKey, type GalleryTiming, getResourceAccess, resourceFileUrl, resourceIdFromStorageKey } from "@/services/api/resources";
 
 const library = localforage.createInstance({ name: "yingce", storeName: "reference_gallery" });
-export type Shelf = "favorites" | "recent";
+export type Shelf = "favorites" | "recent" | "mixes";
 export const fingerprint = (recipe: Recipe) => JSON.stringify(parseRecipe(recipe));
 export async function readShelf(shelf: Shelf) {
     const data = await library.getItem<Recipe[]>(scopedStorageKey("gallery:" + shelf));
@@ -33,37 +33,6 @@ async function download(ref: Reference, signal: AbortSignal) {
     if (!/^image\/(png|webp|jpeg)$/.test(blob.type) || blob.size > 25000000) throw Error(title + translate("gallery.unsupported"));
     return blob;
 }
-async function board(images: Blob[]) {
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw Error(translate("gallery.browser"));
-    const frames: ImageBitmap[] = [];
-    try {
-        for (const image of images) frames.push(await createImageBitmap(image, { resizeHeight: 1024 }));
-        canvas.width = frames.reduce((width, frame) => width + frame.width + 16, 32);
-        if (canvas.width > 16384) throw Error(translate("gallery.wide"));
-        canvas.height = 1072;
-        ctx.fillStyle = "white";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        let x = 24;
-        frames.forEach((frame, i) => {
-            ctx.drawImage(frame, x, 24);
-            ctx.fillStyle = "rgba(20,20,24,.78)";
-            ctx.beginPath();
-            ctx.arc(x + 44, 68, 28, 0, 2 * Math.PI);
-            ctx.fill();
-            ctx.fillStyle = "white";
-            ctx.font = "700 30px system-ui";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(String(i + 1), x + 44, 69);
-            x += frame.width + 16;
-        });
-        return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error(translate("gallery.boardFailed")))), "image/png"));
-    } finally {
-        frames.forEach((frame) => frame.close());
-    }
-}
 export type GalleryImage = { title: string; uploaded: UploadedImage };
 // Only store resource identities. Never reuse a signed URL or a deleted resource.
 async function storeReference(blob: Blob, session: ReturnType<typeof captureUserSession>, signal: AbortSignal) {
@@ -86,21 +55,72 @@ async function storeReference(blob: Blob, session: ReturnType<typeof captureUser
     }
     return uploaded;
 }
-export async function importGallery(recipe: Recipe, signal: AbortSignal) {
+export type GalleryProgress = { index: number; phase: "fetching" | "done" | "error"; cached?: boolean; ms?: number; timing?: GalleryTiming; error?: string };
+export type GalleryRetry = Map<string, GalleryImage>;
+export async function importGallery(input: Recipe, signal: AbortSignal, progress?: (event: GalleryProgress) => void, retry: GalleryRetry = new Map()) {
     const session = captureUserSession();
     if (session.userId === "guest") throw Error(translate("gallery.login"));
-    const refs = parseRecipe(recipe).references;
+    const recipe = parseRecipe(input),
+        refs = recipe.references,
+        quality = recipe.quality || "hd";
     const abort = AbortSignal.any([session.signal, signal]);
-    const blobs = await Promise.all(refs.map((ref) => download(ref, abort)));
-    const files = recipe.mode === "board" ? [await board(blobs)] : blobs;
-    const result: GalleryImage[] = [];
-    for (const [index, blob] of files.entries()) {
+    const results: GalleryImage[] = new Array(refs.length);
+    let cursor = 0;
+    const errors: string[] = [];
+    async function load(index: number, ref?: Reference) {
         abort.throwIfAborted();
-        assertCurrentUserSession(session);
-        const uploaded = await storeReference(blob, session, abort);
-        assertCurrentUserSession(session);
-        abort.throwIfAborted();
-        result.push({ title: recipe.mode === "board" ? translate("gallery.boardTitle") : referenceInfo(refs[index]).title, uploaded });
+        const title = ref ? referenceInfo(ref).title : translate("gallery.boardTitle");
+        const ids = ref ? undefined : results.map((image) => resourceIdFromStorageKey(image.uploaded.storageKey));
+        const key = JSON.stringify([session.scope, ref, ids, quality]);
+        const previous = retry.get(key);
+        if (previous) {
+            progress?.({ index, phase: "done", cached: true, ms: 0 });
+            return previous;
+        }
+        const start = performance.now();
+        progress?.({ index, phase: "fetching" });
+        let image: GalleryImage,
+            cached = false,
+            timing: GalleryTiming | undefined;
+        try {
+            if (ref && Object.hasOwn(collections, ref.site)) {
+                const blob = await download(ref, abort);
+                image = { title, uploaded: await storeReference(blob, session, abort) };
+            } else {
+                if (ids?.some((id) => !id)) throw Error(translate("gallery.pending"));
+                const reply = await importGalleryResource(ref ? { site: ref.site, id: ref.id, quality } : { site: "board", resources: ids, quality }, abort);
+                const r = reply.resource;
+                cached = reply.cached;
+                timing = { fetchMs: reply.fetchMs, processMs: reply.processMs, storeMs: reply.storeMs, totalMs: reply.totalMs };
+                if (!r?.id || r.kind !== "image" || r.status !== "ready" || !r.width || !r.height) throw Error(translate("gallery.invalidReference"));
+                image = { title, uploaded: { storageKey: resourceStorageKey(r.id), url: resourceFileUrl(r.id), width: r.width, height: r.height, bytes: r.size, mimeType: r.mimeType } };
+            }
+            abort.throwIfAborted();
+            assertCurrentUserSession(session);
+            if (!image.uploaded.pendingRemoteUpload) retry.set(key, image);
+            progress?.({ index, phase: "done", cached, ms: Math.round(performance.now() - start), timing });
+            return image;
+        } catch (err) {
+            abort.throwIfAborted();
+            const error = title + " · " + (err instanceof Error ? err.message : translate("gallery.failed"));
+            progress?.({ index, phase: "error", error });
+            throw Error(error);
+        }
     }
-    return result;
+    async function worker() {
+        while (cursor < refs.length) {
+            abort.throwIfAborted();
+            const index = cursor++;
+            try {
+                results[index] = await load(index, refs[index]);
+            } catch (e) {
+                abort.throwIfAborted();
+                errors.push(e instanceof Error ? e.message : translate("gallery.failed"));
+            }
+        }
+    }
+    await Promise.all(Array.from({ length: Math.min(3, refs.length) }, worker));
+    abort.throwIfAborted();
+    if (errors.length) throw Error(errors.join(" · "));
+    return recipe.mode === "board" ? [await load(refs.length)] : results;
 }

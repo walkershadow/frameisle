@@ -1,3 +1,6 @@
+import { workspaceTeamId } from "@/lib/workspace-routes";
+import { HallPublish, hallLabel } from "@/components/hall-publish";
+import { useState as useHallState } from "react";
 import { translate as translateStudio } from "@/i18n";
 import { App, Input } from "antd";
 import { CanvasAnchoredDropdown as Dropdown } from "./canvas-anchored-dropdown";
@@ -27,6 +30,7 @@ type CanvasFolderCardProps = {
  * 节点数作为封面角标；重命名铅笔紧跟标题行尾，多选框与更多菜单浮在封面顶部，仅 hover/focus 显示，触屏常显。
  */
 export function CanvasFolderCard({ project, projectName, onClick, onPrefetch, opening = false }: CanvasFolderCardProps) {
+    const [publishing, setPublishing] = useHallState(false);
     const { message } = App.useApp();
     const { t } = useTranslation();
     const renameProject = useCanvasStore((state) => state.renameProject);
@@ -145,6 +149,7 @@ export function CanvasFolderCard({ project, projectName, onClick, onPrefetch, op
                 <input type="checkbox" checked={selected} onChange={(event) => toggleSelected(project.id, event.target.checked)} aria-label={t("canvasB.folderCard.selectTitle", { title: project.title })} />
             </span>
 
+            {publishing && <HallPublish source={{ id: project.id, source: "canvas" }} onClose={() => setPublishing(false)} />}
             <div className="canvas-collection-actions" onClick={(event) => event.stopPropagation()}>
                 <Dropdown
                     trigger={["click"]}
@@ -153,6 +158,7 @@ export function CanvasFolderCard({ project, projectName, onClick, onPrefetch, op
                         onClick: ({ domEvent }) => domEvent.stopPropagation(),
                         items: [
                             { key: "rename", icon: <Pencil className="size-3.5" />, label: t("canvasB.common.rename"), onClick: () => startEditing(project.id, project.title) },
+                            ...(!workspaceTeamId ? [{ key: "publish", label: hallLabel(), onClick: () => setPublishing(true) }] : []),
                             { key: "export", icon: <Download className="size-3.5" />, label: t("canvasB.folderCard.exportCanvas"), onClick: () => void exportProject() },
                             { type: "divider" },
                             { key: "delete", danger: true, icon: <Trash2 className="size-3.5" />, label: t("common.delete"), onClick: () => setDeleteIds([project.id]) },
