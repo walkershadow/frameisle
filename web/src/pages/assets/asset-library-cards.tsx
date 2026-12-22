@@ -1,5 +1,4 @@
-import { HallPublish, hallLabel } from "@/components/hall-publish";
-import { useState as useHallState } from "react";
+import { hallLabel } from "@/components/hall-publish";
 import { translate as translateStudio } from "@/i18n";
 // 素材库卡片与封面：图片/视频/音频/文本/3D 各自的封面渲染、选中态与卡片菜单。
 //
@@ -57,6 +56,7 @@ export function AssetCard({
     folderOptions,
     onMoveToFolder,
     onRecommend,
+    onPublish,
     arkProgress,
 }: {
     asset: LibraryAsset;
@@ -76,10 +76,10 @@ export function AssetCard({
     folderOptions: Array<{ label: string; value: string }>;
     onMoveToFolder: (folderId: string) => void;
     onRecommend?: (asset: LibraryAsset) => void;
+    onPublish?: (id: string) => void;
     /** 这张图片最近一次方舟认证提交；已认证的展示以素材自身的 arkCertification 为准。 */
     arkProgress?: ArkLibraryProgress;
 }) {
-    const [publishing, setPublishing] = useHallState(false);
     const summary = assetSummary(asset);
     const menuItems: MenuProps["items"] = isTrash
         ? [
@@ -94,7 +94,7 @@ export function AssetCard({
               ...(asset.kind === "image" || asset.kind === "video" || asset.kind === "audio" || asset.kind === "model"
                   ? [{ key: "download", icon: <Download className="size-3.5" />, label: translateStudio("canvasA.assetView.download"), onClick: () => onDownload(asset) }]
                   : []),
-              ...(onRecommend && ["text", "image", "video"].includes(asset.kind) ? [{ key: "hall", icon: <Send className="size-3.5" />, label: hallLabel(), onClick: () => setPublishing(true) }] : []),
+              ...(onPublish && ["text", "image", "video"].includes(asset.kind) ? [{ key: "hall", icon: <Send className="size-3.5" />, label: hallLabel(), onClick: () => onPublish(asset.id) }] : []),
               ...(onRecommend && (asset.kind === "image" || asset.kind === "video" || asset.kind === "audio" || asset.kind === "entity")
                   ? [{ key: "recommend", icon: <Send className="size-3.5" />, label: translateStudio("studioCopy.s35054e28c9c8"), onClick: () => onRecommend(asset) }]
                   : []),
@@ -117,7 +117,6 @@ export function AssetCard({
     };
     return (
         <AssetLibraryCard selected={selected}>
-            {publishing && <HallPublish source={{ source: "asset", id: asset.id }} onClose={() => setPublishing(false)} />}
             <AssetCover asset={asset} selected={selected} isTrash={isTrash} onSelect={onSelect} onOpen={handleCardClick} menuItems={menuItems} arkProgress={arkProgress} />
             <div className="relative flex-1">
                 <button

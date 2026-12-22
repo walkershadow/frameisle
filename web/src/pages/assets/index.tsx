@@ -17,6 +17,7 @@ import { DeleteButton } from "@/components/ui/base/buttons/delete-button";
 import { cn } from "@/lib/utils";
 import { WorkspaceNoResultsState, WorkspaceState } from "@/components/layout/workspace-state";
 import { AssetCard } from "./asset-library-cards";
+import { HallPublish } from "@/components/hall-publish";
 import { resourceStorageTitle, resourceStorageLabel } from "@/lib/canvas/resource-storage-status";
 import { AssetBatchUploadModal } from "./asset-batch-upload-modal";
 import { AssetRenameModal } from "./asset-rename-modal";
@@ -180,6 +181,7 @@ export default function AssetsPage() {
     const [folderName, setFolderName] = useState("");
     const [folderSaving, setFolderSaving] = useState(false);
     const [recommendAsset, setRecommendAsset] = useState<LibraryAsset | null>(null);
+    const [publishAssetId, setPublishAssetId] = useState<string | null>(null);
     const [recommendConsent, setRecommendConsent] = useState(false);
     const [recommendNote, setRecommendNote] = useState("");
     const [recommendSaving, setRecommendSaving] = useState(false);
@@ -1030,6 +1032,7 @@ export default function AssetsPage() {
                                                     onDelete={() => setDeletingAsset(asset)}
                                                     folderOptions={folderSelectOptions}
                                                     onMoveToFolder={(folderId) => void moveAssetsToFolder([asset.id], folderId)}
+                                                    onPublish={workspaceTeamId ? undefined : setPublishAssetId}
                                                     onRecommend={
                                                         workspaceTeamId
                                                             ? undefined
@@ -1253,6 +1256,7 @@ export default function AssetsPage() {
                 }
             />
 
+            {publishAssetId && !workspaceTeamId && <HallPublish source={{ source: "asset", id: publishAssetId }} onClose={() => setPublishAssetId(null)} />}
             <Modal
                 className="library-modal library-confirm-modal"
                 title={translateStudio("studioCopy.s35054e28c9c8")}
