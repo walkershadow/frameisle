@@ -18,17 +18,27 @@ import (
 )
 
 type HallInput struct {
-	Source         string `json:"source"`
-	ID             string `json:"id"`
-	Title          string `json:"title"`
-	Description    string `json:"description"`
-	Tags           string `json:"tags"`
-	Prompt         string `json:"prompt"`
-	Anonymous      bool   `json:"anonymous"`
-	OmitMedia      bool   `json:"omitMedia"`
-	Cover          int    `json:"cover"`
-	ConsentVersion string `json:"consentVersion"`
-	Digest         string `json:"digest"`
+	Parameters      map[string]any `json:"parameters"`
+	ShareReferences bool           `json:"shareReferences"`
+	HideParameters  bool           `json:"hideParameters"`
+	Source          string         `json:"source"`
+	ID              string         `json:"id"`
+	Title           string         `json:"title"`
+	Description     string         `json:"description"`
+	Tags            string         `json:"tags"`
+	Prompt          string         `json:"prompt"`
+	Anonymous       bool           `json:"anonymous"`
+	OmitMedia       bool           `json:"omitMedia"`
+	Cover           int            `json:"cover"`
+	ConsentVersion  string         `json:"consentVersion"`
+	Digest          string         `json:"digest"`
+}
+type hallDraft struct {
+	Title       string         `json:"title"`
+	Description string         `json:"description"`
+	Tags        string         `json:"tags"`
+	Prompt      string         `json:"prompt"`
+	Parameters  map[string]any `json:"parameters,omitempty"`
 }
 type HallEdit struct {
 	Title       string `json:"title"`
@@ -67,17 +77,22 @@ type hallEdge struct {
 	To   string `json:"toNodeId"`
 }
 type hallSnapshot struct {
-	Kind        string      `json:"kind"`
-	Description string      `json:"description"`
-	Tags        string      `json:"tags"`
-	Author      string      `json:"author"`
-	Prompt      string      `json:"prompt"`
-	Cover       int         `json:"cover"`
-	Nodes       []hallNode  `json:"nodes,omitempty"`
-	Connections []hallEdge  `json:"connections,omitempty"`
-	Media       []hallMedia `json:"representations,omitempty"`
+	Parameters     map[string]any `json:"parameters,omitempty"`
+	Roles          []string       `json:"roles,omitempty"`
+	ReferenceCount int            `json:"referenceCount,omitempty"`
+	Kind           string         `json:"kind"`
+	Description    string         `json:"description"`
+	Tags           string         `json:"tags"`
+	Author         string         `json:"author"`
+	Prompt         string         `json:"prompt"`
+	Cover          int            `json:"cover"`
+	Nodes          []hallNode     `json:"nodes,omitempty"`
+	Connections    []hallEdge     `json:"connections,omitempty"`
+	Media          []hallMedia    `json:"representations,omitempty"`
 }
 type hallPreview struct {
+	Previous   *hallDraft `json:"previous,omitempty"`
+	MediaTypes []string   `json:"mediaTypes,omitempty"`
 	hallSnapshot
 	Title  string                                  `json:"title"`
 	Digest string                                  `json:"digest"`
@@ -130,28 +145,25 @@ func cleanHallGraph(raw string, snap *hallSnapshot, omit bool) error {
 		n.Slot = -1
 		meta := n.Metadata
 		n.Metadata = map[string]any{}
-		for _, k := range []string{"prompt", "composerContent", "generationMode", "generationType", "size", "resolution", "aspectRatio", "imageResolution", "seconds", "quality", "duration", "manualSize", "naturalWidth", "naturalHeight", "textFormat"} {
+		hallParameters(n.Metadata, meta)
+		for _, k := range []string{"prompt", "composerContent", "generationMode", "generationType", "duration", "manualSize", "naturalWidth", "naturalHeight", "textFormat"} {
 			switch v := meta[k].(type) {
 			case string, float64, bool:
 				n.Metadata[k] = v
 			}
 		}
 		if spec, ok := meta["generationSpec"].(map[string]any); ok {
+			if selection := hallMap(spec["modelSelection"]); selection != nil {
+				delete(n.Metadata, "logicalModelId")
+				if selection["kind"] == "channel" {
+					delete(n.Metadata, "modelKey")
+				}
+				hallParameters(n.Metadata, selection)
+			}
+			hallParameters(n.Metadata, hallMap(spec["options"]))
 			if prompt, ok := spec["prompt"].(string); ok {
 				n.Metadata["prompt"] = prompt
 				n.Metadata["composerContent"] = prompt
-			}
-			if opts, ok := spec["options"].(map[string]any); ok {
-				for _, k := range []string{"size", "resolution", "imageResolution", "quality", "durationSeconds", "generateAudio", "transparentBackground", "watermark"} {
-					key := k
-					if k == "durationSeconds" {
-						key = "seconds"
-					}
-					switch v := opts[k].(type) {
-					case string, bool, float64:
-						n.Metadata[key] = v
-					}
-				}
 			}
 			refs, _ := spec["referenceBindings"].([]any)
 			for _, rawRef := range refs {
@@ -168,6 +180,37 @@ func cleanHallGraph(raw string, snap *hallSnapshot, omit bool) error {
 					continue
 				}
 				n.Bindings = append(n.Bindings, hallBinding{ids[id], role, int(order)})
+			}
+		}
+		if n.Type == "video" {
+			mode, _ := meta["videoReferenceMode"].(string)
+			if mode == "frames" || mode == "text" || mode == "all" {
+				n.Metadata["videoReferenceMode"] = mode
+			}
+			if mode == "frames" || mode == "" {
+				for i, key := range []string{"videoStartFrameNodeId", "videoEndFrameNodeId"} {
+					rawID, _ := meta[key].(string)
+					mapped := ids[rawID]
+					if mapped == "" {
+						continue
+					}
+					role := []string{"first-frame", "last-frame"}[i]
+					found := false
+					for j, b := range n.Bindings {
+						if b.Role == role {
+							found = true
+							break
+						}
+						if b.NodeID == mapped && b.Role == "reference" {
+							n.Bindings[j].Role = role
+							found = true
+							break
+						}
+					}
+					if !found {
+						n.Bindings = append(n.Bindings, hallBinding{mapped, role, i})
+					}
+				}
 			}
 		}
 		content, _ := meta["content"].(string)
@@ -242,6 +285,20 @@ func (s *Service) PreviewHall(user *model.User, in HallInput) (*hallPreview, err
 		if err := cleanHallGraph(c.PayloadJSON, &snap, in.OmitMedia); err != nil {
 			return nil, err
 		}
+	case "resource":
+		res, e := s.repo.ResourceForUser(user.ID, in.ID)
+		if e != nil || res == nil || (res.Kind != "image" && res.Kind != "video") {
+			return nil, NotFound("作品不存在")
+		}
+		snap.Kind = res.Kind
+		snap.Media = []hallMedia{{res.ID, res.Kind}}
+		title = "Untitled"
+		if e := s.enrichHall(user.ID, in, &snap, nil); e != nil {
+			return nil, e
+		}
+		if snap.Prompt != "" {
+			title = string([]rune(snap.Prompt)[:min(48, len([]rune(snap.Prompt)))])
+		}
 	case "asset":
 		a, err := s.repo.AssetForUser(user.ID, in.ID)
 		if err != nil || a.Status == model.AssetVersionStatusArchived {
@@ -256,6 +313,11 @@ func (s *Service) PreviewHall(user *model.User, in HallInput) (*hallPreview, err
 				return nil, err
 			}
 			snap.Media = []hallMedia{{id, a.Kind}}
+			var payload map[string]any
+			_ = json.Unmarshal([]byte(a.PayloadJSON), &payload)
+			if e := s.enrichHall(user.ID, in, &snap, hallMap(payload["metadata"])); e != nil {
+				return nil, e
+			}
 		case "text":
 			var body struct {
 				Data struct {
@@ -278,6 +340,9 @@ func (s *Service) PreviewHall(user *model.User, in HallInput) (*hallPreview, err
 	default:
 		return nil, BadAuthRequest("无效来源")
 	}
+	if snap.Kind != "canvas" && in.Cover != 0 {
+		return nil, BadAuthRequest("封面必须是作品本身")
+	}
 	if in.Title != "" {
 		title = strings.TrimSpace(in.Title)
 	}
@@ -299,6 +364,13 @@ func (s *Service) PreviewHall(user *model.User, in HallInput) (*hallPreview, err
 	if err == nil {
 		preview.Status = last.Status
 		preview.Note = last.ReviewerNote
+		// Only the owner preview may return the last draft. Never include it in a publication.
+		if in.Title == "" && in.Digest == "" {
+			var old hallSnapshot
+			if json.Unmarshal([]byte(last.SnapshotJSON), &old) == nil && old.Kind == snap.Kind {
+				preview.Previous = &hallDraft{Title: last.Title, Description: old.Description, Tags: old.Tags, Prompt: old.Prompt, Parameters: old.Parameters}
+			}
+		}
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
@@ -365,10 +437,14 @@ func (s *Service) reviewHall(row *model.OfficialAssetRecommendation, fields map[
 
 type hallCard struct {
 	model.InspirationPublication
-	Prompt    string `json:"prompt"`
-	Cover     int    `json:"cover"`
-	CoverKind string `json:"coverKind,omitempty"`
-	Count     int    `json:"count"`
+	Prompt         string           `json:"prompt"`
+	Cover          int              `json:"cover"`
+	Parameters     map[string]any   `json:"parameters,omitempty"`
+	Models         []map[string]any `json:"models,omitempty"`
+	Roles          []string         `json:"roles,omitempty"`
+	ReferenceKinds []string         `json:"referenceKinds,omitempty"`
+	CoverKind      string           `json:"coverKind,omitempty"`
+	Count          int              `json:"count"`
 }
 
 func (s *Service) ListHall(admin *model.User) ([]hallCard, error) {
@@ -388,6 +464,21 @@ func (s *Service) ListHall(admin *model.User) ([]hallCard, error) {
 			var snap hallSnapshot
 			if err := json.Unmarshal([]byte(v.SnapshotJSON), &snap); err != nil {
 				return nil, err
+			}
+			c.Parameters = snap.Parameters
+			c.Roles = snap.Roles
+			if snap.Kind != "canvas" && len(snap.Media) > 1 {
+				for _, m := range snap.Media[1:] {
+					c.ReferenceKinds = append(c.ReferenceKinds, m.Kind)
+				}
+			}
+			for _, n := range snap.Nodes {
+				p := map[string]any{}
+				hallParameters(p, n.Metadata)
+				if len(p) > 0 {
+					p["mode"] = n.Type
+					c.Models = append(c.Models, p)
+				}
 			}
 			c.Prompt = snap.Prompt
 			c.Count = len(snap.Nodes)
@@ -473,14 +564,22 @@ func (s *Service) CopyHall(ctx context.Context, user *model.User, id, edition st
 	if err != nil {
 		return nil, err
 	}
-	if v.Kind != "canvas" {
+	if v.Kind == "image" || v.Kind == "video" {
+		if len(snap.Media) == 0 {
+			return nil, BadAuthRequest("作品缺失")
+		}
+		// Copy only explicitly shared references, never use the output as its own input.
+		snap.Media = snap.Media[1:]
+	} else if v.Kind != "canvas" {
 		return nil, BadAuthRequest("不是画布模板")
 	}
+	types := make([]string, 0, len(snap.Media))
 	for i, m := range snap.Media {
 		src, err := s.hallResource(v.Owner, m)
 		if err != nil {
 			return nil, err
 		}
+		types = append(types, src.MimeType)
 		if user.ID == v.Owner {
 			continue
 		}
@@ -509,5 +608,5 @@ func (s *Service) CopyHall(ctx context.Context, user *model.User, id, edition st
 		}
 		snap.Media[i].ResourceID = copy.ID
 	}
-	return &hallPreview{hallSnapshot: *snap, Title: v.Title}, nil
+	return &hallPreview{hallSnapshot: *snap, Title: v.Title, MediaTypes: types}, nil
 }

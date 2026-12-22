@@ -1,12 +1,10 @@
-import { playbackVariantUrl, resourceFileUrl, resourceIdFromStorageKey } from "@/services/api/resources";
+import { resourceIdFromMediaUrl, playbackVariantUrl, resourceFileUrl, resourceIdFromStorageKey } from "@/services/api/resources";
 import type { GenerationTask } from "@/services/api/task-center";
 import type { WorkbenchKind } from "@/services/api/workbench";
 
 /** 一次提交的作品数上限：图片宫格最多 12 张，视频最多 8 条。实际上限还受模型单次张数和账号并发约束。 */
 export const IMAGE_BATCH_MAX = 12;
 export const VIDEO_BATCH_MAX = 8;
-
-const RESOURCE_FILE_URL = /\/resources\/([A-Za-z0-9_-]{1,80})\/file(?:[?#]|$)/;
 
 /**
  * 一次最多能生成多少条作品。
@@ -110,9 +108,7 @@ function positive(value: unknown) {
     return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-export function resourceIdFromMediaUrl(url?: string) {
-    return url ? RESOURCE_FILE_URL.exec(url)?.[1] || "" : "";
-}
+export { resourceIdFromMediaUrl };
 
 function mediaUrlValue(value: unknown) {
     const url = text(value) || (value && typeof value === "object" ? text((value as Record<string, unknown>).url) : "");

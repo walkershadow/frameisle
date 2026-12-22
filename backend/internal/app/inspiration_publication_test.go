@@ -17,7 +17,7 @@ func hallService(t *testing.T) (*Service, *gorm.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = db.AutoMigrate(&model.Asset{}, &model.CanvasProject{}, &model.InspirationPublication{}, &model.OfficialAssetRecommendation{}, &model.OfficialAsset{}, &model.Resource{}, &model.AssetVersion{}, &model.AssetRepresentation{}); err != nil {
+	if err = db.AutoMigrate(&model.Task{}, &model.Asset{}, &model.CanvasProject{}, &model.InspirationPublication{}, &model.OfficialAssetRecommendation{}, &model.OfficialAsset{}, &model.Resource{}, &model.AssetVersion{}, &model.AssetRepresentation{}); err != nil {
 		t.Fatal(err)
 	}
 	return &Service{repo: repository.New(db), dataDir: t.TempDir()}, db
@@ -127,6 +127,78 @@ func TestHallSanitizeBindings(t *testing.T) {
 	data, _ := json.Marshal(snap)
 	if len(snap.Media) != 0 || strings.Contains(string(data), "private") || strings.Contains(string(data), "secret") || snap.Nodes[1].Metadata["prompt"] != "@[node:n0]" || snap.Nodes[1].Bindings[0].Role != "first-frame" {
 		t.Fatal(string(data))
+	}
+}
+func TestHallOutputRecipe(t *testing.T) {
+	s, db := hallService(t)
+	user := &model.User{ID: "a", Role: model.UserRoleAdmin}
+	for _, id := range []string{"out", "ref"} {
+		kind := "image"
+		mime := "image/png"
+		if id == "out" {
+			kind = "video"
+			mime = "video/mp4"
+		}
+		if err := db.Create(&model.Resource{ID: id, UserID: user.ID, Kind: kind, MimeType: mime, Status: model.ResourceStatusReady}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw := `{"mode":"video","config":{"videoSeconds":"5","size":"9:16","videoGenerateAudio":"false","vquality":"720p","apiKey":"sensitive"},"referenceImages":[{"storageKey":"resource:ref","role":"first_frame"}]}`
+	task := model.Task{ID: "task", UserID: user.ID, Status: model.TaskStatusSucceeded, Prompt: "sample", Model: "sensitive::public-model", InputJSON: publicTaskInputJSON(publicTaskInputJSON(raw)), ResultJSON: `{"video":{"storageKey":"resource:out"}}`}
+	if err := db.Create(&task).Error; err != nil {
+		t.Fatal(err)
+	}
+	in := HallInput{Source: "resource", ID: "out", ConsentVersion: officialRecommendationConsentVersion}
+	p, err := s.PreviewHall(user, in)
+	if err != nil || p.Parameters["modelKey"] != "public-model" || p.Parameters["seconds"] != 5 || p.Parameters["generateAudio"] != false || len(p.Media) != 1 || p.Prompt != "sample" {
+		t.Fatalf("%+v %v", p, err)
+	}
+	in.ShareReferences = true
+	in.Digest = p.Digest
+	if _, err = s.SubmitHall(user, in); err == nil {
+		t.Fatal("stale consent")
+	}
+	p, err = s.PreviewHall(user, in)
+	if err != nil || len(p.Media) != 2 || p.Roles[0] != "first-frame" {
+		t.Fatalf("%+v %v", p, err)
+	}
+	in.Digest = p.Digest
+	row, err := s.SubmitHall(user, in)
+	if err != nil || strings.Contains(row.SnapshotJSON, "sensitive") {
+		t.Fatalf("publication %v", err)
+	}
+	copy, err := s.CopyHall(context.Background(), user, row.AssetID, row.ID)
+	if err != nil || len(copy.Media) != 1 || copy.Media[0].ResourceID != "ref" {
+		t.Fatal("remix must copy only inputs", err)
+	}
+	in.HideParameters = true
+	if p, err = s.PreviewHall(user, in); err != nil || len(p.Parameters) != 0 {
+		t.Fatal("opt out failed")
+	}
+	if _, err = s.PreviewHall(&model.User{ID: "other"}, in); err == nil {
+		t.Fatal("foreign output")
+	}
+}
+func TestHallLegacyFrames(t *testing.T) {
+	var snap hallSnapshot
+	err := cleanHallGraph(`{"nodes":[{"id":"private-a","type":"image"},{"id":"private-b","type":"image"},{"id":"v","type":"video","metadata":{"videoReferenceMode":"frames","videoStartFrameNodeId":"private-a","videoEndFrameNodeId":"private-b"}}]}`, &snap, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs := snap.Nodes[2].Bindings
+	if len(refs) != 2 || refs[0].NodeID != "n0" || refs[1].NodeID != "n1" || refs[1].Role != "last-frame" {
+		t.Fatal(refs)
+	}
+}
+func TestHallPortableModel(t *testing.T) {
+	var snap hallSnapshot
+	err := cleanHallGraph(`{"nodes":[{"id":"a","type":"video","metadata":{"model":"private::obsolete","generationSpec":{"modelSelection":{"kind":"channel","channelId":"private","modelKey":"stable"},"options":{"durationSeconds":5,"resolution":"720p","watermark":false}}}}]}`, &snap, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(snap)
+	if strings.Contains(string(raw), "private") || snap.Nodes[0].Metadata["modelKey"] != "stable" || snap.Nodes[0].Metadata["vquality"] != "720p" {
+		t.Fatal(string(raw))
 	}
 }
 func TestHallAdminAndAssets(t *testing.T) {

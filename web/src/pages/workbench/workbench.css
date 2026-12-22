@@ -1309,6 +1309,7 @@
     transition: opacity var(--wb-motion);
 }
 .wb-tile-actions {
+    flex-wrap: wrap;
     position: absolute;
     right: var(--space-2);
     bottom: var(--space-2);

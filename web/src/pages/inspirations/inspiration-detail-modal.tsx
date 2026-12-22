@@ -1,5 +1,6 @@
 import { translate as translateStudio } from "@/i18n";
 import { currentLocale } from "@/i18n";
+import { HallSettings } from "./hall-settings";
 import { fillablePrompt } from "@/lib/inspirations/resolve";
 import { Button } from "antd";
 import { Copy, ExternalLink, Heart, Pencil, Trash2, ArrowUpRight } from "lucide-react";
@@ -151,6 +152,7 @@ export function InspirationDetailModal({
                                 ) : null}
                             </div>
 
+                            {item.hallCard && <HallSettings card={item.hallCard} base={(item.previewVideo || item.image || "").replace(/\/\d+$/, "")} />}
                             <PromptSection
                                 label={
                                     currentLocale() !== "zh-CN" && item.english
@@ -166,7 +168,18 @@ export function InspirationDetailModal({
                         </div>
 
                         <div className="inspiration-detail-footer">
-                            <Button onClick={onClose}>{translateStudio("studioCopy.s3fd47edce45b")}</Button>
+                            {item.hallCard && (item.mode === "image" || item.mode === "video") && !item.canvasTemplateId ? (
+                                <Button
+                                    onClick={() => {
+                                        onClose();
+                                        onUse({ ...item, canvasTemplateId: item.hallCard!.id });
+                                    }}
+                                >
+                                    {currentLocale() === "zh-CN" ? "在画布中使用" : "Use in canvas"}
+                                </Button>
+                            ) : (
+                                <Button onClick={onClose}>{translateStudio("studioCopy.s3fd47edce45b")}</Button>
+                            )}
                             <Button
                                 type="primary"
                                 icon={<ArrowUpRight className="size-4" />}
@@ -176,7 +189,15 @@ export function InspirationDetailModal({
                                     onUse(item);
                                 }}
                             >
-                                {item.canvasTemplateId ? (currentLocale() === "zh-CN" ? "使用此画布模板" : "Use canvas template") : translateStudio("studioCopy.scb7310df3470")}
+                                {item.canvasTemplateId
+                                    ? currentLocale() === "zh-CN"
+                                        ? "使用此画布模板"
+                                        : "Use canvas template"
+                                    : item.hallCard && item.mode !== "text"
+                                      ? currentLocale() === "zh-CN"
+                                          ? "做同款"
+                                          : "Remix"
+                                      : translateStudio("studioCopy.scb7310df3470")}
                             </Button>
                         </div>
                     </div>

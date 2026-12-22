@@ -1,3 +1,6 @@
+import { HallPublish, hallLabel } from "@/components/hall-publish";
+import { workspaceTeamId } from "@/lib/workspace-routes";
+import { resourceFileUrl, resourceIdFromMediaUrl, resourceIdFromStorageKey } from "@/services/api/resources";
 import { App, Button } from "antd";
 import { AlertCircle, Bug, Copy, Maximize2, RefreshCw, RotateCcw, X } from "lucide-react";
 import { useState } from "react";
@@ -298,6 +301,8 @@ function TaskResultGallery({ urls, taskType, title, onPreview }: { urls: string[
     const { t } = useTranslation();
     const [index, setIndex] = useState(0);
     const current = urls[Math.min(index, urls.length - 1)];
+    const [publishing, setPublishing] = useState("");
+    const resourceId = resourceIdFromMediaUrl(current);
     const currentIsVideo = isVideoResult(current, taskType);
     return (
         <div className="task-detail-gallery">
@@ -309,6 +314,12 @@ function TaskResultGallery({ urls, taskType, title, onPreview }: { urls: string[
                     </button>
                 ) : null}
             </div>
+            {!workspaceTeamId && resourceId && (
+                <Button size="small" onClick={() => setPublishing(resourceId)}>
+                    {hallLabel()}
+                </Button>
+            )}
+            {publishing && <HallPublish source={{ source: "resource", id: publishing }} onClose={() => setPublishing("")} />}
             {urls.length > 1 ? (
                 <div className="task-detail-thumbs" role="group" aria-label={t("library.tasks.detail.generated")}>
                     {urls.map((url, itemIndex) => (
@@ -337,6 +348,12 @@ function resultMediaUrls(value?: string) {
     const urls: string[] = [];
     const visit = (item: unknown, key = "") => {
         if (typeof item === "string") {
+            const resourceId = resourceIdFromMediaUrl(item) || (key === "storageKey" ? resourceIdFromStorageKey(item) : "");
+            if (resourceId) {
+                const url = resourceFileUrl(resourceId);
+                if (!urls.includes(url)) urls.push(url);
+                return;
+            }
             const isInlineMedia = /^(data:image\/|data:video\/)/.test(item);
             const isMediaPath = /\.(png|jpe?g|webp|gif|avif|mp4|webm|mov)(?:$|\?)/i.test(item);
             const isNamedMediaUrl = /^(https?:|blob:)/.test(item) && /(url|image|video|result|output|media)/i.test(key);

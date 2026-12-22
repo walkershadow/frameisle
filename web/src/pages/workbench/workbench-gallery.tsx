@@ -2,6 +2,9 @@ import { studioDisplayText } from "@/lib/studio-display-text";
 import { translate as translateStudio } from "@/i18n";
 import { Button, Dropdown, Input } from "antd";
 import { ArrowUpRight, CircleAlert, Clapperboard, Copy, Download, Ellipsis, ImageOff, ImagePlus, LoaderCircle, Maximize2, Play, RefreshCw, RotateCcw, Search, SquarePen, X } from "lucide-react";
+import { HallPublish, hallLabel } from "@/components/hall-publish";
+import { Send } from "lucide-react";
+import { workspaceTeamId as hallTeam } from "@/lib/workspace-routes";
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { WorkspaceNoResultsState, WorkspaceState } from "@/components/layout/workspace-state";
@@ -127,6 +130,7 @@ function TileAction({ label, icon, onClick, primary }: { label: string; icon: Re
 function OutputTile({ batch, tile, kind, actions }: { batch: GalleryBatch; tile: Extract<GalleryTile, { type: "output" }>; kind: WorkbenchKind; actions: GalleryActions }) {
     const { output } = tile;
     const [failed, setFailed] = useState(false);
+    const [publishing, setPublishing] = useState(false);
     const [playing, setPlaying] = useState(false);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const reportSize = (width: number, height: number) => {
@@ -192,6 +196,12 @@ function OutputTile({ batch, tile, kind, actions }: { batch: GalleryBatch; tile:
             ) : null}
             <span className="wb-tile-scrim" aria-hidden />
             <span className="wb-tile-actions">
+                {!hallTeam && output.resourceId && <TileAction label={hallLabel()} icon={<Send />} onClick={() => setPublishing(true)} />}
+                {publishing && output.resourceId && (
+                    <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        <HallPublish source={{ id: output.resourceId, source: "resource" }} onClose={() => setPublishing(false)} />
+                    </span>
+                )}
                 <TileAction label={translateStudio("studioCopy.s4673a2306165")} icon={<Download />} onClick={() => actions.download(output, batch)} />
                 {kind === "image" && actions.useAsReference && output.resourceId ? <TileAction label={translateStudio("studioCopy.s282391941a62")} icon={<ImagePlus />} onClick={() => actions.useAsReference?.(output)} /> : null}
                 {kind === "image" && actions.makeVideo && output.resourceId ? <TileAction label={translateStudio("studioCopy.s2d3668cdd3a4")} icon={<Clapperboard />} onClick={() => actions.makeVideo?.(output)} /> : null}

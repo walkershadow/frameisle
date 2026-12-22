@@ -20,6 +20,9 @@ import { imageSubmissionPlan } from "@/lib/model-pricing";
 import { isGenerationCostUncertainError } from "@/lib/canvas/canvas-generation-batch";
 import { imageParameterRequest } from "@/lib/image-parameters";
 import { creationResultAssetIds, creationResultStorageKeysForMessage } from "@/lib/canvas/canvas-asset-handoff";
+import { recipeModel } from "@/lib/inspirations/recipe";
+import { resourceFileUrl, resourceStorageKey } from "@/services/api/resources";
+import { copyHall } from "@/services/api/hall";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { audioUploadTitleFromFileName } from "@/lib/audio-upload-title";
 import { continueCreationConversationOnCanvas } from "@/services/creation-canvas-conversation";
@@ -1692,6 +1695,59 @@ export default function CreatePage() {
         window.requestAnimationFrame(() => composerFocusRef.current?.focus({ preventScroll: true }));
     };
 
+    const remix = async (item: import("@/lib/inspirations/catalog").CreationInspiration) => {
+        const card = item.hallCard;
+        if (!card || (card.kind !== "image" && card.kind !== "video")) {
+            startPrompt(item.mode, fillablePrompt(item));
+            return;
+        }
+        if (!requireCreationLogin() || busy) return;
+        const scope = getActiveUserScope();
+        try {
+            const data = await copyHall(card.id, card.edition);
+            if (scope !== getActiveUserScope()) return;
+            const p = data.parameters || {};
+            const { model, notice } = recipeModel(config, card.kind, p, card.referenceKinds);
+            if (notice) toast.warning(notice);
+            const refs: CreationAttachment[] = (data.representations || []).map((r, i) => {
+                const url = resourceFileUrl(r.resourceId);
+                const role = data.roles?.[i];
+                return {
+                    id: createClientUUID(),
+                    storageKey: resourceStorageKey(r.resourceId),
+                    name: r.kind + " " + (i + 1),
+                    url,
+                    previewUrl: url,
+                    dataUrl: url,
+                    type: data.mediaTypes?.[i] || (r.kind === "image" ? "image/png" : r.kind === "video" ? "video/mp4" : "audio/mpeg"),
+                    role: role === "first-frame" ? "first_frame" : role === "last-frame" ? "last_frame" : "reference",
+                };
+            });
+            startPrompt(card.kind, data.prompt);
+            restoreMessageDraft({
+                id: createClientUUID(),
+                role: "user",
+                mode: card.kind,
+                content: data.prompt,
+                createdAt: new Date().toISOString(),
+                attachments: refs,
+                model,
+                settings: { ratio: p.size || ratio, quality: p.quality || quality, seconds: String(p.seconds || seconds), videoQuality: p.vquality?.replace(/p$/i, "") || videoQuality, count: String(Math.max(1, Math.min(imageBatchLimit, p.count || 1))) },
+            });
+            if (card.kind === "image") {
+                rememberImageSettings({ imageResolution: p.imageResolution || "auto", imageParameters: p.imageParameters || "{}" });
+                setImageResolution(p.imageResolution || "auto");
+                setImageParameters(p.imageParameters || "{}");
+                if (p.transparentBackground != null) updateConfig("transparentBackground", String(p.transparentBackground));
+            }
+            if (card.kind === "video") {
+                if (p.generateAudio != null) updateConfig("videoGenerateAudio", String(p.generateAudio));
+                if (p.watermark != null) updateConfig("videoWatermark", String(p.watermark));
+            }
+        } catch (e) {
+            toast.error(e instanceof Error ? e.message : String(e));
+        }
+    };
     const composerProps = {
         mode,
         prompt,
@@ -1915,7 +1971,7 @@ export default function CreatePage() {
                                     </div>
                                 }
                             >
-                                {!workspaceTeamId && <InspirationHall onUse={(item) => startPrompt(item.mode, fillablePrompt(item))} onRequireLogin={() => openAuth()} />}
+                                {!workspaceTeamId && <InspirationHall onUse={remix} onRequireLogin={() => openAuth()} />}
                             </Suspense>
                             {inspirationSourcesVisible ? (
                                 <div className="creation-source-notice">

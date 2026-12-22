@@ -20,7 +20,7 @@ import { useCopyText } from "@/hooks/use-copy-text";
 import { type CreationReference, displayCreationPrompt } from "./creation-references";
 import { useUserStore } from "@/stores/use-user-store";
 import { type CreationAttachment, creationAttachmentKind, creationMediaAspectRatio, type CreationMode } from "./creation-assets";
-import { getResourceAccess, resolveResourceAccessURL, resolveResourceUrl, resourceIdFromStorageKey } from "@/services/api/resources";
+import { resourceIdFromMediaUrl, getResourceAccess, resolveResourceAccessURL, resolveResourceUrl, resourceIdFromStorageKey } from "@/services/api/resources";
 import { CachedResourceImage } from "@/components/cached-resource-image";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { useAssetStore, type Asset, type ImageAsset, type VideoAsset } from "@/stores/use-asset-store";
@@ -30,6 +30,8 @@ import { resolveImageUrl } from "@/services/image-storage";
 import { Button } from "antd";
 import { CanvasImagePreview } from "@/components/canvas/canvas-image-preview";
 import { AppModal } from "@/components/ui/product/app-modal";
+import { HallPublish, hallLabel } from "@/components/hall-publish";
+import { workspaceTeamId as hallTeam } from "@/lib/workspace-routes";
 import { creationResultEntries } from "./creation-result-urls";
 import { CREATION_IMAGE_DRAG_TYPE } from "./creation-reference-drop";
 
@@ -318,6 +320,7 @@ export function MediaResult({
     const [previewStorageKey, setPreviewStorageKey] = useState<string | undefined>(undefined);
     const [previewType, setPreviewType] = useState<"image" | "video">("image");
     const assets = useAssetStore((state) => state.assets);
+    const [publishId, setPublishId] = useState("");
     const storedResultUrls = item.resultUrls || [];
     const resultStorageKeys = item.resultStorageKeys?.length ? item.resultStorageKeys : creationResultStorageKeys(assets, { messageId: item.id, taskIds: item.taskIds || [], resultUrls: storedResultUrls });
     // 展示地址按 storageKey 保存；effect 重跑（素材库更新、续签）时不回退到历史 hint。
@@ -504,6 +507,17 @@ export function MediaResult({
                 <Button type="link" size="small" loading={openingCanvas} disabled={!canContinueWithResults} title={canContinueWithResults ? undefined : translateStudio("studioCopy.sd15074630e63")} onClick={() => onContinueCanvas(resultAssetIds)}>
                     {translateStudio("studioCopy.s675d68135324")}
                 </Button>
+                {!hallTeam &&
+                    resultEntries.map(({ key }, i) => {
+                        const id = resourceIdFromStorageKey(key) || resourceIdFromMediaUrl(key);
+                        return id ? (
+                            <Button type="link" size="small" key={key} onClick={() => setPublishId(id)}>
+                                {hallLabel()}
+                                {resultEntries.length > 1 ? " " + (i + 1) : ""}
+                            </Button>
+                        ) : null;
+                    })}
+                {publishId && <HallPublish source={{ source: "resource", id: publishId }} onClose={() => setPublishId("")} />}
                 {displayResultUrls.map((url, index) => (
                     <a key={`download-${index}`} href={url} download>
                         {displayResultUrls.length > 1 ? (

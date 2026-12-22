@@ -460,9 +460,9 @@ Agent 通过 `mcp_list_tools` 分三步读取连接目录、指定连接的工�
 
 ## 灵感投稿和管理
 
-- 个人登录后调用 `POST /api/inspirations/hall/preview`，传 source（canvas 或 asset）、id 及选项。预览后向 `POST /api/inspirations/hall/submit` 提交相同输入、digest 和 consentVersion（commercial-use-v1）。快照变化需重新预览。普通用户进入待审核，管理员直接发布。
+- 个人登录后调用 `POST /api/inspirations/hall/preview`，传 source（canvas、asset 或 resource）、id 及选项。resource 对应本人已存储的图片或视频。可通过 parameters 补充生成参数，hideParameters 隐藏单件作品的参数，shareReferences 默认关闭。上一版可编辑信息只在本人初次预览 previous 中返回。预览后向 `POST /api/inspirations/hall/submit` 提交相同输入、digest 和 consentVersion（commercial-use-v1）。快照变化需重新预览。普通用户进入待审核，管理员直接发布。
 - 后台复用 `/api/admin/official-asset-recommendations` 的列表、详情和审核操作，详情的 hall 区分灵感投稿。管理通过 `GET /api/admin/inspirations/hall` 和 `PATCH /api/admin/inspirations/hall/:id` 实现，修改时带当前 edition。
-- 公开列表 `GET /api/public/inspirations/hall` 仅返回上架内容。追加 `/:id/:edition` 读取各节点提示词，继续追加 `/:slot` 读取已授权媒体。登录后通过 `POST /api/inspirations/hall/:id/:edition/copy` 复制个人快照，前端重新分配节点 ID 和连线并保存新画布。下架或版本不匹配时拒绝访问，先前签发的媒体地址仍受其自身有效期限制。
+- 公开列表 `GET /api/public/inspirations/hall` 仅返回上架内容。追加 `/:id/:edition` 读取各节点提示词，继续追加 `/:slot` 读取已授权媒体。登录后通过 `POST /api/inspirations/hall/:id/:edition/copy` 复制个人快照。图片、视频返回 parameters、roles 和用户副本 representations，不复制成品本身。画布由前端重新分配节点 ID 和连线并保存新画布。下架或版本不匹配时拒绝访问，先前签发的媒体地址仍受其自身有效期限制。
 
 审核灵感投稿时，`PATCH /api/admin/official-asset-recommendations/:id/review` 必须传 `expectedUpdatedAt`，取自该次审核所查看记录的 `updatedAt`。内容变化后应重新查看。
 

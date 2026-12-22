@@ -47,6 +47,7 @@ type CanvasProjectContextMenuProps = {
     onDeleteSelection: () => void;
     onSendToAgent: () => void;
     downloadableSelectionCount: number;
+    onPublishMedia?: () => void;
     onDownloadSelection: () => void;
     /** 关联短剧时提供：图片与视频节点可采用到短剧。 */
     onAdoptToDrama?: (node: CanvasNodeData) => void;
@@ -134,6 +135,7 @@ export function CanvasProjectContextMenu({ menu, node, screenToCanvas, ...props 
             onDeleteSelection={props.onDeleteSelection}
             onSendToAgent={props.onSendToAgent}
             downloadableSelectionCount={props.downloadableSelectionCount}
+            onPublishMedia={props.onPublishMedia}
             onDownloadSelection={props.onDownloadSelection}
             onAdoptToDrama={onAdoptToDrama && node && (node.type === CanvasNodeType.Image || node.type === CanvasNodeType.Video) ? () => onAdoptToDrama(node) : undefined}
             onCreateDramaFromStoryboard={onCreateDramaFromStoryboard && node?.type === CanvasNodeType.Script ? () => onCreateDramaFromStoryboard(node) : undefined}

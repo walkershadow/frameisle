@@ -12,6 +12,35 @@ func publicTaskEditableInput(input map[string]any) map[string]any {
 		return nil
 	}
 	config, _ := input["config"].(map[string]any)
+	// Completed tasks are projected again on startup and on reads. Revalidate the
+	// compact representation with the same whitelist as a new task.
+	if edit, ok := input["editable"].(map[string]any); ok && config == nil {
+		params, _ := edit["parameters"].(map[string]any)
+		if params == nil {
+			params = map[string]any{}
+		}
+		if raw, ok := params["imageParameters"].(string); ok {
+			var parsed map[string]any
+			if json.Unmarshal([]byte(raw), &parsed) == nil {
+				params["imageParameters"] = parsed
+			}
+		}
+		restored := map[string]any{"mode": mode, "config": params}
+		if edit["complete"] != true {
+			restored["mask"] = true
+		}
+		refs, _ := edit["references"].([]any)
+		for _, r := range refs {
+			ref, _ := r.(map[string]any)
+			kind := stringValue(ref["kind"])
+			if kind == "image" || kind == "video" || kind == "audio" {
+				key := "reference" + strings.ToUpper(kind[:1]) + kind[1:] + "s"
+				group, _ := restored[key].([]any)
+				restored[key] = append(group, ref)
+			}
+		}
+		return publicTaskEditableInput(restored)
+	}
 	parameters := map[string]any{}
 	complete := input["mask"] == nil && config != nil
 	for _, key := range []string{"size", "quality", "imageResolution", "count", "transparentBackground", "videoSeconds", "vquality", "videoGenerateAudio", "videoWatermark", "audioVoice", "audioMode", "audioFormat", "audioSpeed", "audioLanguage", "audioDialect", "audioInstructions"} {
@@ -67,6 +96,9 @@ func publicTaskEditableInput(input map[string]any) map[string]any {
 				continue
 			}
 			out := map[string]any{"kind": kind, "storageKey": storage}
+			if role := stringValue(ref["role"]); role == "first_frame" || role == "last_frame" || role == "reference" {
+				out["role"] = role
+			}
 			for _, field := range []string{"width", "height", "durationMs"} {
 				if value, ok := ref[field].(float64); ok {
 					out[field] = value

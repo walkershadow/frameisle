@@ -16,6 +16,12 @@ import (
 	"yingce/backend/internal/model"
 )
 
+func (r *Repository) HallOutputCandidates(owner, id string) ([]model.Task, error) {
+	var tasks []model.Task
+	err := r.db.Select("model", "logical_model_id", "prompt", "input_json", "result_json").Where("user_id = ? AND status = ? AND result_json LIKE ?", owner, model.TaskStatusSucceeded, "%"+id+"%").Order("created_at DESC").Limit(8).Find(&tasks).Error
+	return tasks, err
+}
+
 func (r *Repository) Task(id string) (*model.Task, error) {
 	var task model.Task
 	if err := r.db.First(&task, "id = ?", id).Error; err != nil {

@@ -1,8 +1,30 @@
 import { http } from "@/services/api/request";
 import type { CanvasNodeData } from "@/types/canvas";
-export type HallSource = { id: string; source: "asset" | "canvas" };
-export type HallInput = HallSource & { title?: string; description?: string; tags?: string; prompt?: string; anonymous?: boolean; omitMedia?: boolean; cover?: number };
-export type HallSnapshot = {
+export type HallParameters = {
+    modelKey?: string;
+    logicalModelId?: string;
+    size?: string;
+    vquality?: string;
+    seconds?: number;
+    count?: number;
+    quality?: string;
+    imageResolution?: string;
+    imageParameters?: string;
+    generateAudio?: boolean;
+    watermark?: boolean;
+    transparentBackground?: boolean;
+    audioVoice?: string;
+    audioMode?: string;
+    audioFormat?: string;
+    audioSpeed?: string;
+    audioLanguage?: string;
+    audioDialect?: string;
+};
+export type HallSource = { id: string; source: "asset" | "canvas" | "resource"; prompt?: string; parameters?: HallParameters };
+type Recipe = { parameters?: HallParameters; roles?: ("reference" | "first-frame" | "last-frame")[]; referenceKinds?: string[]; models?: HallParameters[] };
+export type HallInput = HallSource & { shareReferences?: boolean; hideParameters?: boolean; title?: string; description?: string; tags?: string; prompt?: string; anonymous?: boolean; omitMedia?: boolean; cover?: number };
+export type HallSnapshot = Recipe & {
+    referenceCount?: number;
     kind: string;
     author: string;
     description: string;
@@ -13,8 +35,8 @@ export type HallSnapshot = {
     connections?: { fromNodeId: string; toNodeId: string }[];
     representations?: { resourceId: string; kind: string }[];
 };
-export type HallPreview = HallSnapshot & { digest: string; title: string; status?: string; note?: string };
-export type HallCard = {
+export type HallPreview = HallSnapshot & { previous?: Pick<HallInput, "title" | "description" | "tags" | "prompt" | "parameters">; mediaTypes?: string[]; digest: string; title: string; status?: string; note?: string };
+export type HallCard = Recipe & {
     id: string;
     kind: "image" | "video" | "text" | "canvas";
     title: string;

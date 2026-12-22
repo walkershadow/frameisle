@@ -3165,10 +3165,13 @@ paths:
                 title: { type: string, maxLength: 160 }
                 description: { type: string, maxLength: 1000 }
                 tags: { type: string, maxLength: 240 }
-                source: { type: string, enum: [asset, canvas] }
+                source: { type: string, enum: [asset, canvas, resource] }
                 id: { type: string }
                 prompt: { type: string, maxLength: 16000 }
                 anonymous: { type: boolean }
+                parameters: { type: object, additionalProperties: true, description: 仅接受可公开的模型标识和生成参数 }
+                shareReferences: { type: boolean, default: false }
+                hideParameters: { type: boolean, default: false }
                 omitMedia: { type: boolean }
                 cover: { type: integer, minimum: 0 }
                 consentVersion: { type: string, enum: [commercial-use-v1] }
@@ -3190,10 +3193,13 @@ paths:
                 title: { type: string, maxLength: 160 }
                 description: { type: string, maxLength: 1000 }
                 tags: { type: string, maxLength: 240 }
-                source: { type: string, enum: [asset, canvas] }
+                source: { type: string, enum: [asset, canvas, resource] }
                 id: { type: string }
                 prompt: { type: string, maxLength: 16000 }
                 anonymous: { type: boolean }
+                parameters: { type: object, additionalProperties: true, description: 仅接受可公开的模型标识和生成参数 }
+                shareReferences: { type: boolean, default: false }
+                hideParameters: { type: boolean, default: false }
                 omitMedia: { type: boolean }
                 cover: { type: integer, minimum: 0 }
                 consentVersion: { type: string, enum: [commercial-use-v1] }
@@ -3203,7 +3209,7 @@ paths:
   /inspirations/hall/{id}/{edition}/copy:
     post:
       tags: [inspirations]
-      summary: 复制公开画布快照和媒体到个人空间
+      summary: 复制画布或做同款参数及已授权参考素材到个人空间
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
         - { in: path, name: edition, required: true, schema: { type: string } }

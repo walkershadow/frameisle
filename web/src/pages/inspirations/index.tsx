@@ -341,6 +341,7 @@ export function InspirationHall({ onUse, onRequireLogin }: { onUse: (item: Creat
             try {
                 const { createInspirationCanvas } = await import("@/services/inspiration-canvas");
                 const result = await createInspirationCanvas(item.canvasTemplateId, item.hallEdition);
+                if (result.notices.length) message.warning(result.notices.join(" · "), 8);
                 if (result.syncError) message.warning("画布已保存到本地，服务端同步失败，请在画布内重试同步");
                 setDetail(null);
                 navigate(workspacePath(`/canvas/${result.id}`));

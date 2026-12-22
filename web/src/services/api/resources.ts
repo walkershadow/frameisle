@@ -259,6 +259,9 @@ export function resourceIdFromStorageKey(storageKey?: string) {
     return BARE_RESOURCE_ID_PATTERN.test(trimmed) ? trimmed.toLowerCase() : "";
 }
 
+export function resourceIdFromMediaUrl(url?: string) {
+    return url?.match(/\/resources\/([A-Za-z0-9_-]{1,80})\/file(?:[?#]|$)/)?.[1] || "";
+}
 export function isResourceUrl(url?: string) {
     const base = String(apiBaseURL).replace(/\/+$/, "");
     const path = url?.split(/[?#]/, 1)[0] || "";

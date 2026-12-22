@@ -1,3 +1,4 @@
+import { hallLabel } from "@/components/hall-publish";
 import { translate as translateStudio } from "@/i18n";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
@@ -93,6 +94,7 @@ type CanvasNodeContextMenuProps = {
     onSendToAgent?: () => void;
     /** 选区中可下载的图片、视频、音频节点数。 */
     downloadableSelectionCount?: number;
+    onPublishMedia?: () => void;
     onDownloadSelection?: () => void;
     /** 关联短剧的精修画布：把图片或视频采用到短剧。 */
     onAdoptToDrama?: () => void;
@@ -142,6 +144,7 @@ export function CanvasNodeContextMenu({
     onDeleteSelection,
     onSendToAgent,
     downloadableSelectionCount = 0,
+    onPublishMedia,
     onDownloadSelection,
     onAdoptToDrama,
     onCreateDramaFromStoryboard,
@@ -334,6 +337,7 @@ export function CanvasNodeContextMenu({
                                     <MenuHeader title={isImage ? translateStudio("studioCopy.sd24c10d37db0") : translateStudio("studioCopy.sc20f7618d330")} description={node?.title || nodeTypeLabel(node)} />
                                     <MenuSection label={translateStudio("studioCopy.seb76467f7f98")} />
                                     <MenuButton icon={<Maximize2 />} label={translateStudio("studioCopy.sf25168709a0c")} disabled={!canOpenPreview} onClick={() => runAction(onViewMedia)} />
+                                    {onPublishMedia && <MenuButton icon={<CloudUpload />} label={hallLabel()} onClick={() => runAction(onPublishMedia)} />}
                                     {onAdoptToDrama ? (
                                         <MenuButton
                                             icon={<CircleCheckBig />}

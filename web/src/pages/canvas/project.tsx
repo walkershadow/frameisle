@@ -148,6 +148,7 @@ import type { CanvasAssetVersion } from "@/lib/canvas/canvas-asset-catalog";
 import { canDownloadCanvasNodeMedia } from "@/lib/canvas/canvas-media-download";
 import { CanvasSyncStatus } from "./canvas-sync-status";
 import { CanvasFocusModeBar } from "@/components/canvas/canvas-focus-mode-bar";
+import { HallPublish } from "@/components/hall-publish";
 import { CanvasProjectContextMenu } from "./canvas-project-context-menu";
 import { CanvasProjectMediaDialogs } from "./canvas-project-media-dialogs";
 import { CanvasProjectSelectionToolbar } from "./canvas-project-selection-toolbar";
@@ -308,6 +309,7 @@ function CanvasViewportPage() {
     }, [projectLoaded, nodes, connections, setNodes, setConnections]);
     const workspaceMode: CanvasWorkspaceMode = "professional";
     const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+    const [publishMedia, setPublishMedia] = useState<import("@/services/api/hall").HallSource>();
     const [shareModalOpen, setShareModalOpen] = useState(false);
     const [tapNowImportOpen, setTapNowImportOpen] = useState(false);
     const [nodeSearchOpen, setNodeSearchOpen] = useState(false);
@@ -3056,6 +3058,7 @@ function CanvasViewportPage() {
                             ) : null}
 
                             {batchReferencePickerModal}
+                            {publishMedia && <HallPublish source={publishMedia} onClose={() => setPublishMedia(undefined)} />}
                             {!workspaceTeamId && <CanvasShareModal projectId={projectId} open={shareModalOpen} onClose={() => setShareModalOpen(false)} beforeCreate={saveCanvasProject} />}
                             {libTVImportOpen ? (
                                 <Suspense fallback={null}>
@@ -3553,6 +3556,20 @@ function CanvasViewportPage() {
                                 onDeleteSelection={() => deleteNodes(selectedNodeIds)}
                                 onSendToAgent={() => sendSelectionToAgent(contextMenu?.type === "node" && selectedNodeIds.size <= 1 ? contextMenu.nodeId : undefined)}
                                 downloadableSelectionCount={contextMenu && selectedNodeIds.size > 1 ? nodes.filter((node) => selectedNodeIds.has(node.id) && canDownloadCanvasNodeMedia(node)).length : 0}
+                                onPublishMedia={(() => {
+                                    if (workspaceTeamId || contextMenu?.type !== "node") return;
+                                    const n = nodeById.get(contextMenu.nodeId);
+                                    const m = n?.metadata;
+                                    const id = resourceIdFromStorageKey(m?.storageKey);
+                                    if (!id || !m || !["image", "video", "drawing"].includes(n?.type || "")) return;
+                                    return () =>
+                                        setPublishMedia({
+                                            source: "resource",
+                                            id,
+                                            prompt: m.prompt || m.composerContent,
+                                            parameters: { modelKey: m.model?.split("::").pop(), size: m.size, vquality: m.vquality, seconds: Number(m.seconds) || undefined, imageResolution: m.imageResolution, quality: m.quality },
+                                        });
+                                })()}
                                 onDownloadSelection={() => void downloadNodesMedia(nodesRef.current.filter((node) => selectedNodeIds.has(node.id)))}
                                 onAdoptToDrama={drama.active ? drama.openAdopt : undefined}
                                 onCreateDramaFromStoryboard={shortDramaEnabled ? createDramaFromStoryboard : undefined}

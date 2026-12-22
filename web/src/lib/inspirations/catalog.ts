@@ -78,6 +78,7 @@ export type CreationInspiration = {
     detailPath?: string;
     canvasTemplateId?: string;
     hallEdition?: string;
+    hallCard?: import("@/services/api/hall").HallCard;
     hallRank?: number;
     previewVideo?: string;
     originalPrompt?: string;

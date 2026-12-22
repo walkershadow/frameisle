@@ -1,3 +1,4 @@
+import { recipeText } from "@/lib/inspirations/recipe";
 import { useState, useEffect } from "react";
 import { App, Button, Checkbox, Input, Alert, Spin, Radio } from "antd";
 import { currentLocale } from "@/i18n";
@@ -17,6 +18,7 @@ export function HallSummary({ item, admin = false, select }: { item: HallSnapsho
             <div>
                 {item.author || (zh ? "匿名" : "Anonymous")} · {item.tags} {item.description}
             </div>
+            {item.parameters && <div className="break-words text-sm">{recipeText(item.parameters)}</div>}
             {item.prompt && <p className="whitespace-pre-wrap break-words">{item.prompt}</p>}
             <div className="flex flex-wrap gap-3">
                 {item.representations?.map((m, i) => {
@@ -30,7 +32,7 @@ export function HallSummary({ item, admin = false, select }: { item: HallSnapsho
                                 </Radio>
                             ) : (
                                 <small>
-                                    #{i + 1} {i === item.cover ? (zh ? "封面" : "Cover") : ""}
+                                    #{i + 1} {i === item.cover ? (zh ? "封面" : "Cover") : item.roles?.[i - 1] ? (zh ? { "first-frame": "首帧", "last-frame": "尾帧", reference: "参考素材" }[item.roles[i - 1]] : item.roles[i - 1]) : ""}
                                 </small>
                             )}
                         </div>
@@ -47,6 +49,7 @@ export function HallSummary({ item, admin = false, select }: { item: HallSnapsho
                             <b>
                                 {n.id} · {n.title || n.type} {n.slot >= 0 ? "#" + (n.slot + 1) : ""}
                             </b>
+                            <div>{recipeText(n.metadata as import("@/services/api/hall").HallParameters)}</div>
                             {[...new Set([n.metadata?.prompt, n.metadata?.composerContent, n.metadata?.content].filter(Boolean))].map((v, i) => (
                                 <p key={i} className="whitespace-pre-wrap break-words">
                                     {String(v)}
@@ -82,11 +85,11 @@ export function HallPublish({ source, onClose }: { source: HallSource; onClose: 
             setBusy(true);
             try {
                 if (source.source === "canvas") await prepareCanvasForCloudAction(source.id);
-                else await ensureAssetAvailableForRecommendation(source.id);
+                else if (source.source === "asset") await ensureAssetAvailableForRecommendation(source.id);
                 const result = await previewHall(form);
                 if (alive) {
                     setPreview(result);
-                    setForm({ ...form, title: result.title, prompt: result.prompt });
+                    setForm({ ...form, title: result.title, prompt: result.prompt, ...result.previous, parameters: result.previous?.parameters ?? result.parameters });
                 }
             } catch (e) {
                 if (alive) setError(String(e));
@@ -155,6 +158,49 @@ export function HallPublish({ source, onClose }: { source: HallSource; onClose: 
                                     {source.source === "canvas" ? (zh ? "使用说明（可选）" : "Instructions (optional)") : zh ? "提示词" : "Prompt"}
                                     <Input.TextArea rows={4} maxLength={16000} value={form.prompt} onChange={(e) => change({ prompt: e.target.value })} />
                                 </label>
+                                {(preview?.kind === "image" || preview?.kind === "video") && (
+                                    <>
+                                        <Checkbox checked={!form.hideParameters} onChange={(e) => change({ hideParameters: !e.target.checked })}>
+                                            {zh ? "公开生成参数" : "Share generation settings"}
+                                        </Checkbox>
+                                        {!form.hideParameters && (
+                                            <div className="grid gap-2">
+                                                <small>{recipeText(form.parameters) || (zh ? "未找到完整记录，可手动补充" : "Incomplete history. Add settings below.")}</small>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    {(["modelKey", "size", ...(preview.kind === "video" ? ["vquality", "seconds"] : ["imageResolution", "quality"])] as const).map((key) => {
+                                                        const k = key as keyof NonNullable<HallInput["parameters"]>;
+                                                        const label = (
+                                                            {
+                                                                modelKey: zh ? "模型标识" : "Model",
+                                                                size: zh ? "比例" : "Ratio",
+                                                                imageResolution: zh ? "图片分辨率" : "Image resolution",
+                                                                quality: zh ? "画质" : "Quality",
+                                                                vquality: zh ? "视频分辨率" : "Resolution",
+                                                                seconds: zh ? "秒数" : "Seconds",
+                                                            } as Record<string, string>
+                                                        )[k];
+                                                        return (
+                                                            <label key={k}>
+                                                                {label}
+                                                                <Input
+                                                                    maxLength={120}
+                                                                    type={k === "seconds" ? "number" : "text"}
+                                                                    value={String(form.parameters?.[k] ?? "")}
+                                                                    onChange={(e) => change({ parameters: { ...form.parameters, [k]: k === "seconds" ? Number(e.target.value) : e.target.value, ...(k === "modelKey" ? { logicalModelId: "" } : {}) } })}
+                                                                />
+                                                            </label>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+                                        {Boolean(preview.referenceCount) && (
+                                            <Checkbox checked={!!form.shareReferences} onChange={(e) => change({ shareReferences: e.target.checked })}>
+                                                {zh ? "同时公开参考素材" : "Include reference media"} ({preview.referenceCount})
+                                            </Checkbox>
+                                        )}
+                                    </>
+                                )}
                                 <Checkbox checked={form.anonymous} onChange={(e) => change({ anonymous: e.target.checked })}>
                                     {zh ? "匿名发布" : "Publish anonymously"}
                                 </Checkbox>
@@ -163,7 +209,9 @@ export function HallPublish({ source, onClose }: { source: HallSource; onClose: 
                                         {zh ? "只公开结构、文本和提示词，不含媒体" : "Exclude media and share structure, text and prompts only"}
                                     </Checkbox>
                                 )}
-                                {!form.omitMedia && preview?.representations?.length ? <HallSummary item={{ ...preview, cover: form.cover || 0, nodes: undefined, prompt: "" }} select={(cover) => change({ cover })} /> : null}
+                                {!form.omitMedia && preview?.representations?.length ? (
+                                    <HallSummary item={{ ...preview, parameters: undefined, cover: form.cover || 0, nodes: undefined, prompt: "" }} select={source.source === "canvas" ? (cover) => change({ cover }) : undefined} />
+                                ) : null}
                             </div>
                         ) : (
                             preview && (

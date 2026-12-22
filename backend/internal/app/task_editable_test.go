@@ -14,6 +14,9 @@ func TestTaskEditableProjectionPreservesInputsWithoutSecrets(t *testing.T) {
 			t.Fatalf("leaked %s", secret)
 		}
 	}
+	if again := publicTaskInputJSON(output); again != output {
+		t.Fatalf("lost settings on second projection: %s", again)
+	}
 	var decoded map[string]any
 	if err := json.Unmarshal([]byte(output), &decoded); err != nil {
 		t.Fatal(err)
