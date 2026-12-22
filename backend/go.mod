@@ -3,6 +3,7 @@ module yingce/backend
 go 1.25.0
 
 require (
+	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.6.2
 	github.com/aws/aws-sdk-go v1.45.5
 	github.com/casdoor/go-sms-sender v0.25.0
 	github.com/coder/websocket v1.8.15

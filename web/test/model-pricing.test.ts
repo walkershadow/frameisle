@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { modelQuoteRequest, systemModelQuoteRequest, normalizeTierResolution, priceTierSummaryLabel, priceTiersForCurrentSelection, requestCreditCost } from "../src/lib/model-pricing";
+import { imageSubmissionPlan, modelQuoteRequest, systemModelQuoteRequest, normalizeTierResolution, priceTierSummaryLabel, priceTiersForCurrentSelection, requestCreditCost } from "../src/lib/model-pricing";
 import { defaultModelCapabilityConfig } from "../src/lib/model-capabilities";
+import { backendProviderConfig } from "../src/services/api/generation-task";
+import { useUserStore } from "../src/stores/use-user-store";
 import type { ModelRequirements } from "../src/lib/model-selection";
 import { createModelChannel, defaultConfig, normalizeConfigSnapshot, resolveModelChannel, type AiConfig } from "../src/stores/use-config-store";
 import { buildNodeConfig } from "../src/components/canvas/canvas-node-prompt-panel";
@@ -70,6 +72,37 @@ const textVideoRequirements: ModelRequirements = {
 };
 
 describe("model request pricing", () => {
+    test("New API combines only declared per-output requests and quotes one batch", () => {
+        const config = systemConfig({ capability: "image", tiers: [{ selector: {}, billingMode: "image_usage", unitPriceMicrocredits: 0 }] });
+        const cost = config.channels[0].modelCosts![0];
+        const plan = (n: number) => imageSubmissionPlan(config, config.model, n);
+        const split = { tasks: 4, outputs: 1 };
+        cost.protocol = "local-newapi-images-batch" as typeof cost.protocol;
+        cost.logicalPriceTiers![0].imagePricing = { inputPriceMicrocredits: 0, freeInputImages: 0, outputTiers: [{ maxPixels: 0, unitPriceMicrocredits: 100000 }] };
+        expect(plan(4)).toEqual(split);
+        cost.capabilityConfig = defaultModelCapabilityConfig();
+        cost.capabilityConfig.image!.maxOutputs = 4;
+        cost.capabilityConfig.image!.parameters = [{ name: "count", label: "张数", type: "integer", binding: "imageCount", min: 1, max: 4, step: 1, default: 1, enabled: true }];
+        expect(plan(4)).toEqual({ tasks: 1, outputs: 4 });
+        expect(plan(5)).toEqual({ tasks: 5, outputs: 1 });
+        const quote = modelQuoteRequest(config, config.model, "image", { capability: "image", input: { textCount: 1, imageCount: 3, videoCount: 0, audioCount: 0, characterCount: 0 }, options: { count: 4 } });
+        expect(quote?.intent.options?.count).toBe(4);
+        expect(quote?.intent.inputs?.image).toBe(3);
+        const previous = useUserStore.getState().runtimeLimits;
+        try {
+            useUserStore.getState().setRuntimeLimits({ ...previous, activeTaskLimit: 1 });
+            const request = backendProviderConfig({ ...config, count: "4" }, "image");
+            expect(request.count).toBe("4");
+            expect(request.imageParameters?.count).toBe(4);
+        } finally {
+            useUserStore.getState().setRuntimeLimits(previous);
+        }
+        cost.protocol = "local-newapi-images" as typeof cost.protocol;
+        expect(plan(4)).toEqual(split);
+        cost.protocol = "local-newapi-images-batch" as typeof cost.protocol;
+        cost.logicalPriceTiers![0].billingMode = "fixed_request";
+        expect(plan(4)).toEqual(split);
+    });
     test("image usage uses the server quote and never displays a zero fixed price", () => {
         const config = systemConfig({ capability: "image", tiers: [{ selector: {}, billingMode: "image_usage", unitPriceMicrocredits: 0 }] });
         const quote = modelQuoteRequest(config, config.imageModel, "image", { capability: "image", input: { textCount: 1, imageCount: 3, videoCount: 0, audioCount: 0, characterCount: 0 } });

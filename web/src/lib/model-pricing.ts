@@ -1,5 +1,6 @@
 import { modelRequestOptions, resolveVideoOperation, type ModelRequirements } from "@/lib/model-selection";
-import { mediaSettingIssues, resolvedMediaConfig } from "@/lib/media-settings";
+import { imageSubmissionPlan, mediaSettingIssues, resolvedMediaConfig } from "@/lib/media-settings";
+export { imageSubmissionPlan } from "@/lib/media-settings";
 import { videoResolutionComparisonKey } from "@/lib/video-generation-options";
 import { imagePriceSelector, normalizeImagePriceSelector } from "@/lib/image-pricing";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
@@ -158,7 +159,7 @@ export function systemModelQuoteRequest(config: AiConfig, value: string, capabil
         options: {
             ...(capability === "image" || capability === "video" ? {} : requirements?.options || {}),
             ...modelRequestOptions(config, capability),
-            ...(capability === "image" ? { count: 1 } : {}),
+            ...(capability === "image" ? { count: imageSubmissionPlan(config, value, Number(requirements?.options?.count)).outputs } : {}),
         },
     };
     const durations = referenceVideoQuoteDurations(input);

@@ -142,6 +142,8 @@ func ossSettingForProvider(setting ossSettingValue, provider string) (ossSetting
 		return ossSettingValue{}, errors.New("历史对象存储访问密钥不可用")
 	}
 	setting.Provider = provider
+	// 历史记录未归档地域时保留空值，七牛可从原上传 Endpoint 推断地域。
+	setting.Region = credentials.Region
 	setting.AccessKeyID = credentials.AccessKeyID
 	setting.AccessKeySecret = credentials.AccessKeySecret
 	return setting, nil

@@ -689,7 +689,7 @@ func archiveOSSProviderCredentials(next ossSettingValue, current ossSettingValue
 		if next.ArchivedCredentials == nil {
 			next.ArchivedCredentials = make(map[string]ossProviderCredentials)
 		}
-		next.ArchivedCredentials[current.Provider] = ossProviderCredentials{AccessKeyID: current.AccessKeyID, AccessKeySecret: current.AccessKeySecret}
+		next.ArchivedCredentials[current.Provider] = ossProviderCredentials{Region: current.Region, AccessKeyID: current.AccessKeyID, AccessKeySecret: current.AccessKeySecret}
 	}
 	delete(next.ArchivedCredentials, next.Provider)
 	return next

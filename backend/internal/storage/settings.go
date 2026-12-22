@@ -46,6 +46,7 @@ type RuntimePolicy struct {
 }
 
 type Credentials struct {
+	Region          string `json:"region,omitempty"`
 	AccessKeyID     string `json:"accessKeyId"`
 	AccessKeySecret string `json:"accessKeySecret"`
 }
@@ -57,6 +58,7 @@ func CloneCredentials(source map[string]Credentials) map[string]Credentials {
 	cloned := make(map[string]Credentials, len(source))
 	for provider, credentials := range source {
 		cloned[strings.ToLower(strings.TrimSpace(provider))] = Credentials{
+			Region:          strings.TrimSpace(credentials.Region),
 			AccessKeyID:     strings.TrimSpace(credentials.AccessKeyID),
 			AccessKeySecret: strings.TrimSpace(credentials.AccessKeySecret),
 		}

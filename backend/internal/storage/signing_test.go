@@ -8,7 +8,43 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/credentials"
+	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/signer"
 )
+
+func TestAliyunV4QueryMatchesSDK(t *testing.T) {
+	region, product, key := "us-west-1", "oss", "素材/a +%&.png"
+	setting := Settings{Region: "oss-us-west-1", Endpoint: "https://oss-us-west-1.aliyuncs.com", Bucket: "bucket", AccessKeyID: "id", AccessKeySecret: "test"}
+	expiry := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+	req, err := http.NewRequest("GET", "https://bucket.oss-us-west-1.aliyuncs.com/"+url.PathEscape(key), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := req.URL.Query()
+	q.Set("response-content-disposition", "attachment; filename=a b.png")
+	req.URL.RawQuery = q.Encode()
+	err = (&signer.SignerV4{}).Sign(t.Context(), &signer.SigningContext{
+		Request: req, Product: &product, Region: &region, Bucket: &setting.Bucket, Key: &key,
+		Credentials: &credentials.Credentials{AccessKeyID: setting.AccessKeyID, AccessKeySecret: setting.AccessKeySecret},
+		Time:        expiry, AuthMethodQuery: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := time.Parse("20060102T150405Z", req.URL.Query().Get("x-oss-date"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := signedAliyunOSSObjectURL(setting, key, objectURLSigning{SignedAt: start, ExpiresAt: expiry, ContentDisposition: q.Get("response-content-disposition")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := url.Parse(raw)
+	if err != nil || got.Path != "/"+key || got.Query().Encode() != req.URL.Query().Encode() {
+		t.Fatal("OSS query differs from SDK V4")
+	}
+}
 
 // 展示地址的签名时间由调用方对齐；同一时间窗内重复签发必须得到逐字节相同的 URL，
 // 否则浏览器 HTTP 缓存（以完整 URL 为键）在每次刷新画布时都会失效并重新下载对象。

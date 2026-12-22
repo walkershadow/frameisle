@@ -1,6 +1,6 @@
 import { modelCapabilityConfigFor, normalizeImageValue, videoDurationAllowed, type ImageCapabilityConfig, type VideoCapabilityConfig } from "@/lib/model-capabilities";
 import { imageHostControls, imageParameterAccepts, type ImageParameter } from "@/lib/image-parameters";
-import { resolveModelRequestConfig, type AiConfig } from "@/stores/use-config-store";
+import { modelOptionName, resolveModelChannel, resolveModelRequestConfig, type AiConfig } from "@/stores/use-config-store";
 import type { ModelProtocol } from "@/lib/model-protocols";
 import { currentGenerationBatchLimit } from "@/lib/generation-batch-limit";
 
@@ -273,14 +273,30 @@ export function mediaSettingIssues(config: AiConfig, capability: string, model =
     return issues;
 }
 
+// 只合并管理员明确配置单次多图、且全部价格档都按图片用量结算的 New API 模型。
+export function imageSubmissionPlan(config: AiConfig, value: string, requested: number) {
+    const count = Number.isInteger(requested) && requested > 0 && requested <= 15 ? requested : 1;
+    const split = { tasks: count, outputs: 1 };
+    if (count === 1) return split;
+    const channel = resolveModelChannel(config, value);
+    const cost = channel.modelCosts?.find((item) => item.model === modelOptionName(value));
+    if (channel.scope !== "system" || cost?.capability !== "image" || String(cost.protocol) !== "local-newapi-images-batch" || cost.logicalModelId) return split;
+    if (!cost.logicalPriceTiers?.length || !cost.logicalPriceTiers.every((tier) => tier.billingMode === "image_usage" && tier.imagePricing?.outputTiers?.length)) return split;
+    const image = cost.capabilityConfig?.image;
+    const field = image?.parameters?.find((item) => item.name === "count" && item.enabled !== false && item.binding === "imageCount" && item.type === "integer");
+    if (!field?.max || !image || count > image.maxOutputs || count > field.max || count < (field.min ?? 1) || (count - (field.min ?? 1)) % (field.step ?? 1) !== 0) return split;
+    return { tasks: 1, outputs: count };
+}
+
 export function resolvedMediaConfig(config: AiConfig, capability: string, model = config.model): AiConfig {
     const profile = modelCapabilityConfigFor(config, model);
     const protocol = resolveModelRequestConfig(config, model).interfaceType;
     if (capability === "video" && profile.video?.processing) return config;
     if (capability === "image" && profile.image) {
         const adapted = preserveImageSettings(profile.image, config, resolveModelRequestConfig(config, model).interfaceType);
-        // 调用方会将图片批次拆成独立任务；模型单次输出数不能改变批次张数。
-        const count = /^\d+$/.test(config.count) && Number(config.count) >= 1 ? String(Math.min(Number(config.count), currentGenerationBatchLimit())) : adapted.count;
+        // 一次多图仍只占一个任务槽，不能按并发数截断已报价的张数。
+        const limit = Math.max(currentGenerationBatchLimit(), imageSubmissionPlan(config, model, Number(config.count)).outputs);
+        const count = /^\d+$/.test(config.count) && Number(config.count) >= 1 ? String(Math.min(Number(config.count), limit)) : adapted.count;
         return { ...config, model, ...adapted, count };
     }
     if (capability === "video" && profile.video) {

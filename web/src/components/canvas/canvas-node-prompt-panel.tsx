@@ -17,7 +17,7 @@ import { useCanvasPromptPreferencesStore } from "@/stores/canvas/use-canvas-prom
 import { CanvasPromptFontSizeControl } from "./canvas-prompt-font-size-control";
 import { CreditSymbol, requestCreditCost } from "@/constant/credits";
 import { canvasThemes } from "@/lib/canvas-theme";
-import { modelQuoteDescription, modelQuoteRequest } from "@/lib/model-pricing";
+import { imageSubmissionPlan, modelQuoteDescription, modelQuoteRequest } from "@/lib/model-pricing";
 import { modelCompatibilityError, modelRequestOptions, type ModelRequirements } from "@/lib/model-selection";
 import { canvasVideoFrameIssue, canvasVideoOperation, canvasVideoReferenceMode, usesProjectedVideoReferences, videoMediaMentionIssue, videoReferenceOperation } from "@/lib/canvas/canvas-video-reference-mode";
 import { videoRemakeInputIssue } from "@/lib/canvas/canvas-video-regeneration";
@@ -254,12 +254,12 @@ export function CanvasNodePromptPanel({
         config,
         requirements: resolvedRequirements,
     });
-    // 服务端按单任务报价，图片按每单 1 张询价，显示时再乘实际单数。
-    const quoteRequirements: ModelRequirements = mode === "image" ? { ...resolvedRequirements, options: { ...resolvedRequirements.options, count: 1 } } : resolvedRequirements;
+    const plan = imageSubmissionPlan(config, config.model, mode === "image" ? generationCount : 1);
+    const quoteRequirements: ModelRequirements = mode === "image" ? { ...resolvedRequirements, options: { ...resolvedRequirements.options, count: plan.outputs } } : resolvedRequirements;
     const quoteRequest = modelQuoteRequest(config, config.model, mode, quoteRequirements);
     const quoteRequestKey = JSON.stringify(quoteRequest || null);
     const [routeQuote, setRouteQuote] = useState<LogicalModelQuote | null>(null);
-    const credits = routeQuote ? batchQuoteTotal(routeQuote.amountMicrocredits, mode === "image" ? generationCount : 1) : configuredCredits;
+    const credits = routeQuote ? batchQuoteTotal(routeQuote.amountMicrocredits, plan.tasks) : configuredCredits;
     const activeReferenceCount = activeReferences.length;
     const canPickReferences = Boolean(onAddReference && !node.metadata?.locked);
     const hasShelf = activeReferenceCount > 0 || canPickReferences;

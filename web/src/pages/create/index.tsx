@@ -16,6 +16,7 @@ import { PersonalSpaceCreditOverview } from "@/components/layout/team-space-dire
 import { generationErrorCode, generationErrorMessage } from "@/lib/generation-error";
 import { creationMessageMayHaveExternalVideoResult } from "@/lib/creation-message-recovery";
 import { useGenerationBatchLimit } from "@/lib/generation-batch-limit";
+import { imageSubmissionPlan } from "@/lib/model-pricing";
 import { isGenerationCostUncertainError } from "@/lib/canvas/canvas-generation-batch";
 import { imageParameterRequest } from "@/lib/image-parameters";
 import { creationResultAssetIds, creationResultStorageKeysForMessage } from "@/lib/canvas/canvas-asset-handoff";
@@ -1250,12 +1251,13 @@ export default function CreatePage() {
                 if (!result.text?.trim()) throw new Error(t("create.page.noTextResult"));
                 updateOriginAssistant((item) => ({ ...item, content: result.text || "", reasoning: result.reasoning }));
             } else if (mode === "image") {
-                const taskCount = Math.max(1, Math.min(imageBatchLimit, Math.floor(Number(count) || 1)));
+                const requested = Math.max(1, Math.min(imageBatchLimit, Math.floor(Number(count) || 1)));
+                const { tasks: taskCount, outputs } = imageSubmissionPlan(requestConfig, selectedModel, requested);
                 const settled = await runtime.runGenerationOperationOnce(retryContext?.clientOperationId, () =>
                     runtime.runBackendGenerationTaskBatch({
                         mode: "image",
                         prompt: expandedPrompt,
-                        config: { ...requestConfig, count: "1" },
+                        config: { ...requestConfig, count: String(outputs) },
                         referenceImages,
                         signal: requestLifecycle.signal,
                         metadata: { source: "create-page", conversationId: activeConversation.id, messageId: assistantMessage.id, ...referenceMetadata },
@@ -1315,7 +1317,7 @@ export default function CreatePage() {
                 );
                 const resultUrls = storedImages.flatMap((entry) => (entry.status === "fulfilled" ? entry.value : []));
                 const resourceFailures = storedImages.filter((entry): entry is PromiseRejectedResult => entry.status === "rejected");
-                const failedCount = taskFailures.length + resourceFailures.length;
+                const failedCount = outputs > 1 ? Math.max(0, requested - resultUrls.length) : taskFailures.length + resourceFailures.length;
                 if (!resultUrls.length) {
                     // 只要有一张图是“页面没跟上”而不是后端确认失败，就交给恢复监听继续跟进，而不是整条判失败。
                     const reasons = [...taskFailures, ...resourceFailures].map((entry) => entry.reason);

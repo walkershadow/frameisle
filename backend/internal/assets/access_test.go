@@ -102,7 +102,7 @@ func TestResolveAccessPolicyMatrix(t *testing.T) {
 			}
 			if tt.wantMode == DeliveryOrigin {
 				parsed, err := url.Parse(access.URL)
-				if err != nil || parsed.Host != "private-bucket.s3.amazonaws.com" || parsed.Query().Get("Signature") == "" {
+				if err != nil || parsed.Host != "private-bucket.s3.amazonaws.com" || parsed.Query().Get("x-oss-signature") == "" {
 					t.Fatalf("invalid signed origin URL: %q (%v)", access.URL, err)
 				}
 			}

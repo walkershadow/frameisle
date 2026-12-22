@@ -1,4 +1,5 @@
 import { translate } from "@/i18n";
+import { imageSubmissionPlan } from "@/lib/model-pricing";
 import { nanoid } from "nanoid";
 
 import { NODE_DEFAULT_SIZE } from "@/constant/canvas";
@@ -59,7 +60,8 @@ export async function executeImageGeneration(
         showError(referenceLimitError);
         return;
     }
-    const count = getGenerationCount(generationConfig.count);
+    const requested = getGenerationCount(generationConfig.count);
+    const { tasks: count, outputs } = imageSubmissionPlan(generationConfig, generationConfig.model, requested);
     const isConfigNode = sourceNode?.type === CanvasNodeType.Config;
     const isImageNode = sourceNode?.type === CanvasNodeType.Image;
     const isExistingImageNode = isImageNode && hasImageBatchResult(sourceNode);
@@ -71,7 +73,7 @@ export async function executeImageGeneration(
     // 已有图片生成新结果并保留旧版本；参考图只来自入边，避免把旧结果误当成自身输入。
     const referenceImages = generationContext.referenceImages;
     const generationType = referenceImages.length ? ("edit" as const) : ("generation" as const);
-    const generationMetadata = buildImageGenerationMetadata(generationType, generationConfig, count, referenceImages);
+    const generationMetadata = buildImageGenerationMetadata(generationType, generationConfig, requested, referenceImages);
     // 生成会把实际尺寸写回节点；来源尺寸不是用户所选时保留跟随标记，换参考图后重新生成仍取新参考图比例。
     const sizeSourceMetadata = followsReferenceImageSize(sourceNode) ? { imageSizeSource: "reference" as const } : {};
     const parentConfig = NODE_DEFAULT_SIZE[isConfigNode ? CanvasNodeType.Config : isImageNode ? CanvasNodeType.Image : CanvasNodeType.Text];
@@ -224,7 +226,7 @@ export async function executeImageGeneration(
                         ...retryContext,
                         mode: "image",
                         prompt: effectivePrompt,
-                        config: { ...generationConfig, count: "1" },
+                        config: { ...generationConfig, count: String(outputs) },
                         referenceImages,
                         signal: controller.signal,
                         metadata: {

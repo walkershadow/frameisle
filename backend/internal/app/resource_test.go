@@ -29,7 +29,7 @@ import (
 )
 
 func TestSignedOSSObjectURLUsesExpiringQuerySignature(t *testing.T) {
-	expiresAt := time.Unix(1800000000, 0)
+	expiresAt := time.Now().Add(time.Hour)
 	value, err := signedOSSObjectURL(ossSettingValue{
 		Endpoint: "https://oss-cn-test.aliyuncs.com", Bucket: "private-bucket",
 		AccessKeyID: "access-id", AccessKeySecret: "secret-value",
@@ -42,7 +42,7 @@ func TestSignedOSSObjectURLUsesExpiringQuerySignature(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := parsed.Query()
-	if parsed.Host != "private-bucket.oss-cn-test.aliyuncs.com" || query.Get("OSSAccessKeyId") != "access-id" || query.Get("Expires") != "1800000000" || query.Get("Signature") == "" {
+	if parsed.Host != "private-bucket.oss-cn-test.aliyuncs.com" || !strings.HasSuffix(query.Get("x-oss-credential"), "/cn-test/oss/aliyun_v4_request") || query.Get("x-oss-expires") == "" || query.Get("x-oss-signature") == "" {
 		t.Fatalf("signed URL = %q", value)
 	}
 	if strings.Contains(value, "secret-value") {
@@ -393,6 +393,17 @@ func TestPlatformProviderSwitchKeepsHistoricalCredentials(t *testing.T) {
 	}
 }
 
+func TestHistoricalQiniuRegionAfterAliyunSwitch(t *testing.T) {
+	for _, previous := range []string{"z2", ""} {
+		next := archiveOSSProviderCredentials(ossSettingValue{Provider: aliyunOSSProvider, Region: "us-west-1"}, ossSettingValue{Provider: qiniuKodoProvider, Region: previous, AccessKeyID: "id", AccessKeySecret: "secret"})
+		old, err := ossSettingForProvider(next, qiniuKodoProvider)
+		old.Endpoint = "https://up-z2.qiniup.com"
+		if err != nil || old.Region != previous || storage.QiniuS3Region(old) != "cn-south-1" {
+			t.Fatalf("historical region = %q, err = %v", old.Region, err)
+		}
+	}
+}
+
 func TestArchivedProviderCredentialsAreEncryptedAtRest(t *testing.T) {
 	svc := &Service{dataDir: t.TempDir()}
 	value := ossSettingValue{
@@ -438,7 +449,7 @@ func TestResourceAccessChecksOwnershipAndSignsOSSResource(t *testing.T) {
 		ResourceID:    resource.ID,
 		AccessOptions: ResourceAccessOptions{Purpose: assets.PurposeCopy},
 	}})
-	if err != nil || len(results) != 1 || results[0].Access == nil || !strings.Contains(results[0].Access.URL, "Signature=") {
+	if err != nil || len(results) != 1 || results[0].Access == nil || !strings.Contains(results[0].Access.URL, "x-oss-signature=") {
 		t.Fatalf("ResourceAccessBatch() = %#v, %v", results, err)
 	}
 	other, err := svc.ResourceAccessBatch("other-user", []ResourceAccessRequest{{ResourceID: resource.ID, AccessOptions: ResourceAccessOptions{Purpose: assets.PurposeCopy}}})
@@ -746,7 +757,7 @@ func TestPrepareResourceDeliveryUsesSignedOriginWithoutCDN(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if delivery.Access == nil || delivery.Access.Delivery != assets.DeliveryOrigin || !strings.Contains(delivery.Access.URL, "private-bucket.s3.amazonaws.com/users/user-1/image/direct.png") || !strings.Contains(delivery.Access.URL, "Signature=") {
+	if delivery.Access == nil || delivery.Access.Delivery != assets.DeliveryOrigin || !strings.Contains(delivery.Access.URL, "private-bucket.s3.amazonaws.com/users/user-1/image/direct.png") || !strings.Contains(delivery.Access.URL, "x-oss-signature=") {
 		t.Fatalf("PrepareResourceDelivery(force direct) = %#v", delivery)
 	}
 }

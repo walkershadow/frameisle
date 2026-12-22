@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
-	"crypto/sha1"
-	"encoding/base64"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	osscredentials "github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/credentials"
+	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/signer"
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	awsv4 "github.com/aws/aws-sdk-go/aws/signer/v4"
 	qiniuAuth "github.com/qiniu/go-sdk/v7/auth"
@@ -259,7 +261,6 @@ func signedOriginObjectURL(setting Settings, objectKey string, signing objectURL
 	if setting.Provider == tencentCOSProvider {
 		return signedCOSObjectURL(setting, objectKey, signing)
 	}
-	// 阿里云 V1 签名只由绝对过期时间决定，过期时间对齐即可得到稳定地址。
 	return signedAliyunOSSObjectURL(setting, objectKey, signing)
 }
 
@@ -335,29 +336,39 @@ func signedAliyunOSSObjectURL(setting Settings, objectKey string, signing object
 		return "", errors.New("OSS 对象路径为空")
 	}
 	baseURL.Path = strings.TrimRight(baseURL.Path, "/") + "/" + strings.TrimLeft(objectKey, "/")
-	expires := strconv.FormatInt(expiresAt.UTC().Unix(), 10)
-	canonicalResource := "/" + setting.Bucket + "/" + objectKey
+	// SDK 的查询签名固定使用当前时间。展示链接需跨实例对齐签发时间，
+	// 因此只对无请求头的 GET 按 OSS V4 规范生成预签名。
+	start := signingTime(signing.SignedAt)
+	seconds := expiresAt.Unix() - start.Unix()
+	if seconds <= 0 || seconds > 604800 {
+		return "", errors.New("OSS V4 签名有效期须在 1 秒到 7 天之间")
+	}
+	date, stamp := start.Format("20060102"), start.Format("20060102T150405Z")
+	parts := []string{date, aliyunRegion(setting), "oss", "aliyun_v4_request"}
+	scope := strings.Join(parts, "/")
 	query := baseURL.Query()
-	// V1 签名要求 response-* 覆盖参数按字典序写入 CanonicalizedResource，且值不做转义。
-	overrides := make([]string, 0, 2)
 	if signing.CacheControl != "" {
 		query.Set("response-cache-control", signing.CacheControl)
-		overrides = append(overrides, "response-cache-control="+signing.CacheControl)
 	}
 	if signing.ContentDisposition != "" {
 		query.Set("response-content-disposition", signing.ContentDisposition)
-		overrides = append(overrides, "response-content-disposition="+signing.ContentDisposition)
 	}
-	if len(overrides) > 0 {
-		canonicalResource += "?" + strings.Join(overrides, "&")
+	query.Set("x-oss-signature-version", "OSS4-HMAC-SHA256")
+	query.Set("x-oss-credential", setting.AccessKeyID+"/"+scope)
+	query.Set("x-oss-date", stamp)
+	query.Set("x-oss-expires", strconv.FormatInt(seconds, 10))
+	baseURL.RawQuery = strings.ReplaceAll(query.Encode(), "+", "%20")
+	uri := strings.NewReplacer("+", "%20", "%2F", "/").Replace(url.QueryEscape("/" + setting.Bucket + "/" + objectKey))
+	canonical := "GET\n" + uri + "\n" + baseURL.RawQuery + "\n\n\nUNSIGNED-PAYLOAD"
+	digest := sha256.Sum256([]byte(canonical))
+	toSign := "OSS4-HMAC-SHA256\n" + stamp + "\n" + scope + "\n" + hex.EncodeToString(digest[:])
+	key := []byte("aliyun_v4" + setting.AccessKeySecret)
+	for _, part := range append(parts, toSign) {
+		mac := hmac.New(sha256.New, key)
+		mac.Write([]byte(part))
+		key = mac.Sum(nil)
 	}
-	stringToSign := strings.Join([]string{http.MethodGet, "", "", expires, canonicalResource}, "\n")
-	mac := hmac.New(sha1.New, []byte(setting.AccessKeySecret))
-	_, _ = mac.Write([]byte(stringToSign))
-	query.Set("OSSAccessKeyId", setting.AccessKeyID)
-	query.Set("Expires", expires)
-	query.Set("Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
-	baseURL.RawQuery = query.Encode()
+	baseURL.RawQuery += "&x-oss-signature=" + hex.EncodeToString(key)
 	return baseURL.String(), nil
 }
 
@@ -704,17 +715,30 @@ func NewOSSRequest(method string, setting Settings, objectKey string, contentTyp
 	if err != nil {
 		return nil, err
 	}
-	date := time.Now().UTC().Format(http.TimeFormat)
-	req.Header.Set("Date", date)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	stringToSign := strings.Join([]string{method, "", contentType, date, "/" + setting.Bucket + "/" + objectKey}, "\n")
-	mac := hmac.New(sha1.New, []byte(setting.AccessKeySecret))
-	_, _ = mac.Write([]byte(stringToSign))
-	signature := base64.StdEncoding.EncodeToString(mac.Sum(nil))
-	req.Header.Set("Authorization", "OSS "+setting.AccessKeyID+":"+signature)
+	region, product := aliyunRegion(setting), "oss"
+	objectKey = strings.TrimLeft(objectKey, "/")
+	err = (&signer.SignerV4{}).Sign(req.Context(), &signer.SigningContext{
+		Request: req, Region: &region, Product: &product, Bucket: &setting.Bucket, Key: &objectKey,
+		Credentials: &osscredentials.Credentials{AccessKeyID: setting.AccessKeyID, AccessKeySecret: setting.AccessKeySecret},
+	})
+	if err != nil {
+		return nil, err
+	}
 	return req, nil
+}
+
+func aliyunRegion(setting Settings) string {
+	// 旧资源保留自己的 Endpoint，即使平台已换区也应按原地域签名。
+	if endpoint, err := url.Parse(setting.Endpoint); err == nil {
+		host := strings.TrimPrefix(endpoint.Hostname(), setting.Bucket+".")
+		if strings.HasPrefix(host, "oss-") && strings.HasSuffix(host, ".aliyuncs.com") && !strings.HasPrefix(host, "oss-accelerate.") {
+			return strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(host, "oss-"), ".aliyuncs.com"), "-internal")
+		}
+	}
+	return strings.TrimPrefix(setting.Region, "oss-")
 }
 
 func OssBucketBaseURL(setting Settings) (*url.URL, error) {
