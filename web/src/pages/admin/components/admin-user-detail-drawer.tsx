@@ -11,13 +11,13 @@ import { AdminUserCreationEvents } from "./admin-user-creation-events";
 import { AdminUserRestrictedGrants } from "./admin-user-restricted-grants";
 import { AdminBalanceMigrationPanel } from "./admin-balance-migration-panel";
 import { clearAdminUserAgentHistory, getAdminUserDetail, listAdminUserAuditEvents, listAdminUserLedger, listAdminUserTasks, type AdminAuditEvent, type AdminUserDetail, type AdminUserTask } from "@/services/api/auth";
-import type { CreditLedgerEntry } from "@/services/api/wallet";
+import type { WalletHistoryEntry } from "@/services/api/wallet";
 
 export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUserId, onNavigate }: { userId: string | null; onClose: () => void; previousUserId?: string; nextUserId?: string; onNavigate?: (userId: string) => void }) {
     const { message, modal } = App.useApp();
     const [historyRevision, setHistoryRevision] = useState(0);
     const [detail, setDetail] = useState<AdminUserDetail | null>(null);
-    const [ledger, setLedger] = useState<CreditLedgerEntry[]>([]);
+    const [ledger, setLedger] = useState<WalletHistoryEntry[]>([]);
     const [tasks, setTasks] = useState<AdminUserTask[]>([]);
     const [events, setEvents] = useState<AdminAuditEvent[]>([]);
     const [loading, setLoading] = useState(false);
@@ -33,6 +33,8 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
         let active = true;
         setLoading(true);
         setDetail(null);
+        setLedger([]);
+        setLedgerTotal(0);
         setLedgerPage(1);
         setTaskPage(1);
         setAuditPage(1);
@@ -153,13 +155,28 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                                             ...((detail.account.videoAvailableMicrocredits || 0) > 0 ? [{ key: "videoAvailable", label: "仅限视频积分", children: formatCredits(detail.account.videoAvailableMicrocredits || 0) }] : []),
                                             { key: "recharge", label: "累计充值积分", children: formatCredits(detail.counts.rechargeMicrocredits) },
                                             { key: "checkin", label: "累计签到积分", children: formatCredits(detail.counts.checkinMicrocredits) },
-                                            { key: "reserved", label: "冻结积分", children: formatCredits(detail.account.reservedMicrocredits + (detail.account.imageReservedMicrocredits || 0) + (detail.account.videoReservedMicrocredits || 0)) },
+                                            { key: "reserved", label: "普通余额冻结积分", children: formatCredits(detail.account.reservedMicrocredits + (detail.account.imageReservedMicrocredits || 0) + (detail.account.videoReservedMicrocredits || 0)) },
+                                            ...(["gift", "rewards"] as const).map((source) => ({
+                                                key: source,
+                                                label: source === "gift" ? "Gift 赠送积分" : "Rewards 奖励积分",
+                                                children: (
+                                                    <div className="space-y-1">
+                                                        <div>
+                                                            可用 {formatCredits(detail.creditSummary[source].availableMicrocredits)} · 冻结 {formatCredits(detail.creditSummary[source].reservedMicrocredits)}
+                                                        </div>
+                                                        <div>
+                                                            累计消耗 {formatCredits(detail.creditSummary[source].consumedMicrocredits)} · 已过期 {formatCredits(detail.creditSummary[source].expiredMicrocredits)}
+                                                        </div>
+                                                        {detail.creditSummary[source].pendingMicrocredits > 0 && <div>待生效 {formatCredits(detail.creditSummary[source].pendingMicrocredits)}</div>}
+                                                    </div>
+                                                ),
+                                            })),
                                             { key: "created", label: "注册时间", children: formatTime(detail.user.createdAt) },
                                             { key: "login", label: "最后登录", children: formatTime(detail.user.lastLoginAt) },
                                         ]}
                                     />
                                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                        {Object.entries({ 积分流水: detail.counts.ledgerEntries, 生成任务: detail.counts.tasks, 上游请求: detail.counts.apiCalls, 管理操作: detail.counts.auditEvents }).map(([label, value]) => (
+                                        {Object.entries({ 积分流水: ledgerTotal, 生成任务: detail.counts.tasks, 上游请求: detail.counts.apiCalls, 管理操作: detail.counts.auditEvents }).map(([label, value]) => (
                                             <div key={label} className="rounded-md border border-border p-3">
                                                 <div className="text-xs text-foreground/50">{label}</div>
                                                 <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
@@ -196,7 +213,7 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                         { key: "balance-migration", label: "余额迁移授权", children: <AdminBalanceMigrationPanel key={detail.user.id} userId={detail.user.id} /> },
                         {
                             key: "ledger",
-                            label: `积分流水 ${detail.counts.ledgerEntries}`,
+                            label: `积分流水 ${ledgerTotal}`,
                             children: (
                                 <AdminDataTable
                                     table={{
@@ -206,11 +223,36 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                                         pagination: false,
                                         columns: [
                                             { title: "时间", dataIndex: "createdAt", width: 170, render: formatTime },
-                                            { title: "类型", dataIndex: "type", width: 130 },
-                                            { title: "变化", dataIndex: "amountMicrocredits", width: 120, align: "right", render: (value) => formatCredits(value) },
+                                            {
+                                                title: "类型 / 状态",
+                                                width: 130,
+                                                render: (_, entry) => (entry.type === "billing" ? { settled: "消费", refunded: "已退回", reserved: "已冻结", running: "进行中", uncertain: "待核对" }[entry.billingStatus] : entry.type),
+                                            },
+                                            {
+                                                title: "金额",
+                                                width: 140,
+                                                align: "right",
+                                                render: (_, entry) =>
+                                                    entry.type === "billing"
+                                                        ? `${entry.billingStatus === "settled" ? "消耗 " : entry.billingStatus === "refunded" ? "退回 " : "冻结 "}${formatCredits(entry.billingStatus === "settled" ? entry.chargedMicrocredits : entry.billingStatus === "refunded" ? entry.refundedMicrocredits : entry.reservedMicrocredits)}`
+                                                        : formatCredits(entry.amountMicrocredits),
+                                            },
+                                            ...(
+                                                [
+                                                    ["creditsMicrocredits", "Credits"],
+                                                    ["giftMicrocredits", "Gift"],
+                                                    ["rewardMicrocredits", "Rewards"],
+                                                ] as const
+                                            ).map(([key, title]) => ({
+                                                title: `${title} 消耗`,
+                                                width: 110,
+                                                align: "right" as const,
+                                                render: (_: unknown, entry: WalletHistoryEntry) => (entry.type === "billing" && entry.billingStatus === "settled" ? formatCredits(entry[key] || 0) : "—"),
+                                            })),
+                                            { title: "模型", dataIndex: "model", width: 180, ellipsis: true },
                                             { title: "说明", dataIndex: "note", ellipsis: true },
                                         ],
-                                        scroll: { x: 720 },
+                                        scroll: { x: 1250 },
                                     }}
                                     empty={<AdminTableEmpty />}
                                     footer={<PaginationBar alwaysShow current={ledgerPage} pageSize={20} total={ledgerTotal} onChange={(page) => setLedgerPage(page)} pageSizeOptions={[20]} />}

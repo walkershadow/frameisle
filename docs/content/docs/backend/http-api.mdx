@@ -6,6 +6,12 @@ description: 信封、错误码与 OpenAPI
 
 # HTTP API 合同
 
+## 后台用户积分明细
+
+`GET /api/admin/users/:id/detail` 的 `creditSummary` 按 `gift` 和 `rewards` 返回可用、冻结、累计消耗、已过期和待生效微积分（`availableMicrocredits`、`reservedMicrocredits`、`consumedMicrocredits`、`expiredMicrocredits`、`pendingMicrocredits`）。Rewards 包含充值奖励和月度返赠，其余受限赠送归 Gift。汇总包含历史额度，按当前时间计算有效余额；后台读取不发放每日额度、不修改账户。
+
+`GET /api/admin/users/:id/ledger` 使用钱包账单投影：一笔任务对应一条 `type=billing` 记录，返回状态、冻结、实扣、退回金额；结算后的实际消耗按 `creditsMicrocredits`、`giftMicrocredits`、`rewardMicrocredits` 拆分。失败退回和未结算冻结不计为消耗。独立充值、兑换等仍保留流水记录；分页总数使用相同投影口径，不再计入内部冻结与释放行。
+
 ## 充值赠送和月度返赠
 
 钱包记录中，已结算消费按实际来源返回 `creditsMicrocredits`、`rewardMicrocredits`、`giftMicrocredits`，零金额可省略，合计为实扣总额。充值记录的 `amountMicrocredits` 保持普通积分流水口径，另附订单快照中的奖励，展示总额时相加一次。退款和冻结不显示为消费。

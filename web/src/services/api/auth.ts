@@ -1,5 +1,5 @@
 import type { ModelChannel } from "@/stores/use-config-store";
-import type { BillingOrder, CreditLedgerEntry } from "@/services/api/wallet";
+import type { BillingOrder, CreditLedgerEntry, WalletHistoryEntry } from "@/services/api/wallet";
 import type { GenerationTask, TaskStatus } from "@/services/api/task-center";
 import type { CanvasDrawingEngineSetting } from "@/lib/canvas/canvas-drawing-engine";
 import type { FeatureAvailability } from "@/stores/use-user-store";
@@ -173,6 +173,7 @@ export type AdminAuditEvent = {
 };
 
 export type AdminUserDetail = {
+    creditSummary: Record<"gift" | "rewards", { availableMicrocredits: number; reservedMicrocredits: number; consumedMicrocredits: number; expiredMicrocredits: number; pendingMicrocredits: number }>;
     user: LocalUser;
     account: {
         userId: string;
@@ -647,7 +648,7 @@ export function clearAdminUserAgentHistory(id: string) {
 }
 
 export function listAdminUserLedger(id: string, params: { page?: number; pageSize?: number; type?: string } = {}) {
-    return http.get<{ entries: CreditLedgerEntry[]; total: number; page: number; pageSize: number }>(`/admin/users/${encodeURIComponent(id)}/ledger`, { params });
+    return http.get<{ entries: WalletHistoryEntry[]; total: number; page: number; pageSize: number }>(`/admin/users/${encodeURIComponent(id)}/ledger`, { params });
 }
 
 export function listAdminUserTasks(id: string, params: { page?: number; pageSize?: number } = {}) {
