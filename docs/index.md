@@ -4,6 +4,8 @@
 
 ## 部署与更新入口
 
+- [本地快速体验](quickstart.md#中文指南) · [演示画布](media/blue-bottle.zip) · [画布实录](media/frameisle-canvas.gif)
+
 - [后端持久日志与请求排障](content/docs/backend/persistent-logs.mdx)：按天归档、14 天保留、请求响应脱敏及部署验收。
 
 - [FrameIsle 分支与发布](content/docs/backend/frameisle-ci-scope.mdx) · [版本与更新器](https://github.com/walkershadow/open-ai-canvas/releases)

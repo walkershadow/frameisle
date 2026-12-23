@@ -1,0 +1,33 @@
+# Local preview of FrameIsle v1.8.7.2.36. Pin both multi-platform indexes together.
+# No production .env, managed updater, host mounts or external database required.
+name: frameisle-quickstart
+services:
+  backend:
+    image: ghcr.io/walkershadow/open-ai-canvas-backend@sha256:6caed98c1ea528a6bc278da8d8e8f3232c0d55f2b2723a0cdf01095a60460f81
+    environment:
+      CANVAS_DATABASE_DRIVER: sqlite
+      CANVAS_BACKEND_DATA_DIR: /data
+      CANVAS_REGISTRATION_ENABLED: "false"
+      CANVAS_CORS_ORIGINS: "http://127.0.0.1:${FRAMEISLE_PORT:-3000},http://localhost:${FRAMEISLE_PORT:-3000}"
+    volumes:
+      - preview-data:/data
+    healthcheck:
+      interval: 5s
+      start_period: 45s
+      retries: 12
+    stop_grace_period: 1m
+
+  web:
+    image: ghcr.io/walkershadow/open-ai-canvas-web@sha256:9a47f568317b12a43e4a99ace7ff9d6a8f2e20653762c1e2d3b863e346bd95aa
+    ports:
+      - "127.0.0.1:${FRAMEISLE_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      interval: 5s
+      start_period: 30s
+      retries: 12
+
+volumes:
+  preview-data:

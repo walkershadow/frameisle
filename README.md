@@ -16,14 +16,19 @@
 
 FrameIsle lets you keep a script, reference images and generated shots on one infinite canvas. Branch a shot to compare models, reuse the frame you like as a video reference, and keep the alternatives alongside the result.
 
-## Make a storyboard
+![FrameIsle canvas showing one bottle reference, six character views, two scene frames and two video previews](docs/media/frameisle-canvas.gif)
 
-1. **Plan the sequence.** Start with a text node. Describe a scene and split it into shots, such as a street at dawn, a shop opening and a close-up of the first customer.
-2. **Keep the look consistent.** Connect the same character and location references to different image nodes. Compare outputs side by side.
-3. **Animate a frame.** Send a selected image to a compatible video model. Check the duration, resolution and estimated cost before submitting.
-4. **Reuse the work.** Save assets for another scene or open a shared template from the inspiration gallery.
+[Download the editable canvas · ZIP, 6 MB](https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docs/media/blue-bottle.zip) · [View a still image](docs/media/frameisle-canvas.jpg)
 
-Available models and reference types depend on the provider. See the hosted [model catalog](https://frameisle.xprismai.com/models) and [pricing](https://frameisle.xprismai.com/pricing).
+## Explore the two-shot demo
+
+Open **Canvas → Import** and select the ZIP without unpacking it. Open *Blue Bottle / Two shots* and use **Adapt to canvas** in the zoom menu to see the entire project.
+
+1. Select **Ref** to trace the six views used to keep the character consistent.
+2. Compare **A** and **B**. The first establishes the kitchen scene. The second brings the bottle closer to the camera.
+3. Hover over **Shot A** and **Shot B** to preview both clips. Move a node, then reopen the canvas to see your saved layout.
+
+All 11 nodes and 14 connections are editable. The AI-generated sample media is included. Import and playback require no model key. Running a new generation requires a configured provider and may incur charges.
 
 ## Connect an AI agent
 
@@ -33,17 +38,18 @@ For direct integrations, see the [HTTP API](docs/content/docs/backend/http-api.m
 
 ## Run locally
 
-Clone the stable branch and build with Docker Compose on a trusted development machine. Port 3000 must be available. Keep it off the public internet during setup.
+With Docker Compose v2 and curl, run these commands in an empty directory. The [preview configuration](docker-compose.quickstart.yml) downloads pinned FrameIsle images for AMD64 or ARM64. No Git clone or source build is required.
 
 ```sh
-git clone https://github.com/walkershadow/open-ai-canvas.git
-cd open-ai-canvas
-docker compose -f docker-compose.local.yml up -d --build
+curl -fLO https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docker-compose.quickstart.yml
+docker compose -f docker-compose.quickstart.yml up -d --wait
 ```
 
-Open [localhost:3000](http://localhost:3000), complete administrator setup and [configure a model provider](docs/content/docs/backend/channel-configuration.mdx). Self-hosting uses your own provider credentials and billing. Stop the local stack with `docker compose -f docker-compose.local.yml down`.
+[Create the first administrator](http://127.0.0.1:3000/register) with a username and password, then open the [canvas library](http://127.0.0.1:3000/canvas) to import the demo. A fresh workspace may show the upstream name 影策 until you customize its appearance.
 
-For managed deployments, use matching [FrameIsle release assets](https://github.com/walkershadow/open-ai-canvas/releases), versioned images and the [Host Updater](docs/content/docs/backend/system-update.mdx). Local source builds do not receive managed updates. Check the repository and image settings before running an installer with upstream defaults.
+Stop with `docker compose -f docker-compose.quickstart.yml down`. The local volume keeps your work. [Quickstart guide](docs/quickstart.md) covers changing ports, troubleshooting and source builds.
+
+For production, use matching [FrameIsle releases](https://github.com/walkershadow/open-ai-canvas/releases) and the [Host Updater](docs/content/docs/backend/system-update.mdx). The loopback-only SQLite preview has a separate data volume and no managed updates.
 
 ## Development
 
