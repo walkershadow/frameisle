@@ -1,6 +1,6 @@
 # FrameIsle local preview
 
-[中文指南](#中文指南) · [Project overview](../README.md) · [Download sample ZIP](https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docs/media/blue-bottle.zip)
+[中文指南](#中文指南) · [Project overview](../README.md) · [Download sample ZIP](https://raw.githubusercontent.com/walkershadow/frameisle/main/docs/media/blue-bottle.zip)
 
 This preview uses the published **v1.8.7.2.36** web and backend images, SQLite and the embedded Agent. The [Compose file](../docker-compose.quickstart.yml) pins both multi-platform image digests. You need Docker running with Linux containers, Compose v2 with `--wait`, and access to GHCR. Only the web port is published, on IPv4 loopback.
 
@@ -9,12 +9,12 @@ This preview uses the published **v1.8.7.2.36** web and backend images, SQLite a
 1. In a **new, empty directory** run the commands below. If you already cloned this repository, run only the second command at its root. Use a separate directory from any managed installation.
 
 ```sh
-curl -fLO https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docker-compose.quickstart.yml
+curl -fLO https://raw.githubusercontent.com/walkershadow/frameisle/main/docker-compose.quickstart.yml
 docker compose -f docker-compose.quickstart.yml up -d --wait
 ```
 
 2. Visit [registration](http://127.0.0.1:3000/register). Enter a username and a password of at least eight characters, submit, then confirm the password. The first account becomes administrator. Further sign-ups are disabled by default. Use the same host and port throughout.
-3. Download [Blue Bottle / Two shots](https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docs/media/blue-bottle.zip). In the [canvas library](http://127.0.0.1:3000/canvas), click **Import** and choose the ZIP. Wait for synchronization, then open the new card. Use the library import button, not the third-party import inside an open canvas.
+3. Download [Blue Bottle / Two shots](https://raw.githubusercontent.com/walkershadow/frameisle/main/docs/media/blue-bottle.zip). In the [canvas library](http://127.0.0.1:3000/canvas), click **Import** and choose the ZIP. Wait for synchronization, then open the new card. Use the library import button, not the third-party import inside an open canvas.
 4. Fit the canvas from the zoom menu. Select a portrait to highlight its connections and hover over either video to play it. The ZIP includes eight images and two clips from the [bundled sample library](../web/public/inspirations/canvas/). Two nodes reuse the same image. No model requests are needed.
 
 ![Blue Bottle canvas with references and two shots](media/frameisle-canvas.jpg)
@@ -40,7 +40,7 @@ docker compose -f docker-compose.quickstart.yml up -d --wait
 | --- | --- | --- |
 | Try the example | [Preview Compose](../docker-compose.quickstart.yml) | Pinned release, no updater |
 | Develop locally | [Local development](content/docs/backend/local-development.mdx) or `docker compose -f docker-compose.local.yml up -d --build` on a trusted network | Rebuild from source. The source Compose publishes port 3000 on all interfaces by default. |
-| Managed production | [Release assets](https://github.com/walkershadow/open-ai-canvas/releases) and [Host Updater](content/docs/backend/system-update.mdx) | PostgreSQL, Redis, separate Agent, versioned images and signed-in administrator controls |
+| Managed production | [Release assets](https://github.com/walkershadow/frameisle/releases) and [Host Updater](content/docs/backend/system-update.mdx) | PostgreSQL, Redis, separate Agent, versioned images and signed-in administrator controls |
 
 Keep managed installations on their existing release source. The preview does not migrate SQLite to PostgreSQL or change any updater settings.
 
@@ -53,12 +53,12 @@ Keep managed installations on their existing release source. The preview does no
 在独立空目录运行以下命令。已克隆仓库时可在仓库根目录只运行第二条。请与生产安装目录分开。
 
 ```sh
-curl -fLO https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docker-compose.quickstart.yml
+curl -fLO https://raw.githubusercontent.com/walkershadow/frameisle/main/docker-compose.quickstart.yml
 docker compose -f docker-compose.quickstart.yml up -d --wait
 ```
 
 1. 打开[注册页](http://127.0.0.1:3000/register)，输入用户名和至少八位密码，提交后再次确认密码。首个账号自动成为管理员，后续公开注册默认关闭。
-2. 下载[蓝色水瓶双镜头样例](https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docs/media/blue-bottle.zip)，从[画布列表](http://127.0.0.1:3000/canvas)点击「导入」，直接选择 ZIP。画布编辑器内的第三方导入入口用途不同。
+2. 下载[蓝色水瓶双镜头样例](https://raw.githubusercontent.com/walkershadow/frameisle/main/docs/media/blue-bottle.zip)，从[画布列表](http://127.0.0.1:3000/canvas)点击「导入」，直接选择 ZIP。画布编辑器内的第三方导入入口用途不同。
 3. 等待同步完成，打开新卡片，从缩放菜单适配画布。选中人物节点查看连线，悬停在两个视频节点上播放。8 张图片、2 段视频来自[内置样例库](../web/public/inspirations/canvas/)，其中一张图由两个节点复用。导入与播放无需模型密钥。
 4. 可在[外观设置](http://127.0.0.1:3000/admin/settings/appearance)中修改默认“影策”名称和 Logo。需要生成新内容时再到[渠道管理](http://127.0.0.1:3000/admin/channels)配置[供应商](content/docs/backend/channel-configuration.mdx)，并提前核对费用。自部署账号与官网账号、余额相互独立。
 

@@ -25,7 +25,7 @@ Quality checks 先执行 `.github/scripts/quality-scope.mjs`，在 Actions summa
 - `dev` 接收功能 PR，通过验证后合入稳定分支 `main`。两个分支的推送只做检查。
 - `upstream-main` 镜像官方 main。在已核实 upstream 指向 ddcat-ai/open-ai-canvas 后运行 `git fetch --no-tags upstream main` 和 `git push origin refs/remotes/upstream/main:refs/heads/upstream-main`。只允许快进，整合到 dev 需另行决定。
 - 发布前等待 main 成功，核对 VERSION 与 CHANGELOG，再为同一提交打 v 开头的版本标签。发布期间不要移动 main。标签触发三类镜像、Host Updater 和校验清单的构建。正式数字版本同时更新 latest，预发布只更新版本与 SHA 标签。
-- 已有部署保留原仓库和镜像路径，使用版本标签与同版本更新器。发布前核验升级和回退，生产参数及验收原稿保存在仓库外。
+- 已有部署的 GitHub 来源使用 `walkershadow/frameisle`，保留原 GHCR 镜像路径，使用版本标签与同版本更新器。发布前核验升级和回退，生产参数及验收原稿保存在仓库外。
 
 ## 比较基线
 

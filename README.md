@@ -18,7 +18,7 @@ FrameIsle lets you keep a script, reference images and generated shots on one in
 
 ![FrameIsle canvas showing one bottle reference, six character views, two scene frames and two video previews](docs/media/frameisle-canvas.gif)
 
-[Download the editable canvas · ZIP, 6 MB](https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docs/media/blue-bottle.zip) · [View a still image](docs/media/frameisle-canvas.jpg)
+[Download the editable canvas · ZIP, 6 MB](https://raw.githubusercontent.com/walkershadow/frameisle/main/docs/media/blue-bottle.zip) · [View a still image](docs/media/frameisle-canvas.jpg)
 
 ## Explore the two-shot demo
 
@@ -41,7 +41,7 @@ For direct integrations, see the [HTTP API](docs/content/docs/backend/http-api.m
 With Docker Compose v2 and curl, run these commands in an empty directory. The [preview configuration](docker-compose.quickstart.yml) downloads pinned FrameIsle images for AMD64 or ARM64. No Git clone or source build is required.
 
 ```sh
-curl -fLO https://raw.githubusercontent.com/walkershadow/open-ai-canvas/main/docker-compose.quickstart.yml
+curl -fLO https://raw.githubusercontent.com/walkershadow/frameisle/main/docker-compose.quickstart.yml
 docker compose -f docker-compose.quickstart.yml up -d --wait
 ```
 
@@ -49,7 +49,7 @@ docker compose -f docker-compose.quickstart.yml up -d --wait
 
 Stop with `docker compose -f docker-compose.quickstart.yml down`. The local volume keeps your work. [Quickstart guide](docs/quickstart.md) covers changing ports, troubleshooting and source builds.
 
-For production, use matching [FrameIsle releases](https://github.com/walkershadow/open-ai-canvas/releases) and the [Host Updater](docs/content/docs/backend/system-update.mdx). The loopback-only SQLite preview has a separate data volume and no managed updates.
+For production, use matching [FrameIsle releases](https://github.com/walkershadow/frameisle/releases) and the [Host Updater](docs/content/docs/backend/system-update.mdx). The loopback-only SQLite preview has a separate data volume and no managed updates.
 
 ## Development
 

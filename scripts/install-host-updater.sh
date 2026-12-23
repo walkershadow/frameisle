@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 INSTALL_DIR="${INSTALL_DIR:-/opt/open-ai-canvas}"
-REPOSITORY="${REPOSITORY:-ddcat-ai/open-ai-canvas}"
+REPOSITORY="${REPOSITORY:-walkershadow/frameisle}"
 SOCKET_DIR="${CANVAS_UPDATER_SOCKET_DIR:-/run/open-ai-canvas-updater}"
 UPDATER_BIN="/usr/local/bin/open-ai-canvas-host-updater"
 UPDATER_ENV="/etc/open-ai-canvas-updater.env"
@@ -15,6 +15,7 @@ fail() {
 }
 
 require_root() {
+    [[ "$REPOSITORY" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ && "${REPOSITORY#*/}" != . && "${REPOSITORY#*/}" != .. ]] || fail "REPOSITORY 必须为 owner/repo"
     [[ "${EUID}" -eq 0 ]] || fail "请使用 sudo 运行"
     [[ "$(uname -s)" == "Linux" ]] || fail "仅支持 Linux 服务器"
     command -v systemctl >/dev/null 2>&1 || fail "服务器必须使用 systemd"
@@ -94,6 +95,7 @@ install_service() {
         '' \
         '[Service]' \
         'Type=simple' \
+        "Environment=CANVAS_UPDATER_REPOSITORY=${REPOSITORY}" \
         "EnvironmentFile=${UPDATER_ENV}" \
         "ExecStart=${UPDATER_BIN}" \
         'Restart=on-failure' \

@@ -8,7 +8,7 @@
 
 - `main` 是 FrameIsle 默认和稳定分支，`dev` 用于开发集成。日常改动从 dev 开始，验收后将 dev 快进或合并到 main。禁止把 main 当作上游镜像。
 - `upstream-main` 只快进跟踪 `ddcat-ai/open-ai-canvas` 的 main，不提交自有修改。仅在用户明确要求时将上游代码整合到 dev。
-- 发布前核对 main 检查通过、VERSION 和 CHANGELOG 一致，再在同一 main 提交上打版本标签。保留现有仓库、GHCR 镜像名和更新器产物名。普通分支推送不发布镜像或 Release。
+- 发布前核对 main 检查通过、VERSION 和 CHANGELOG 一致，再在同一 main 提交上打版本标签。GitHub 发布源为 `walkershadow/frameisle`，保留 `ghcr.io/walkershadow/open-ai-canvas-*` 镜像和 `open-ai-canvas-host-updater-linux-*` 产物名。普通分支推送不发布镜像或 Release。
 - 自有版本在选定的官方基线版本后追加一段递增编号，例如官方 `v1.8.7.2` 对应自有 `v1.8.7.2.1`、`v1.8.7.2.2`。CHANGELOG 同时记录官方基线提交。
 - 推送前只对齐目标分支。官方整合需要全范围对比时使用 `bun scripts/verify-before-push.mjs --base origin/upstream-main`，先核实镜像与官方版本。
 - 生产清单、管理通道、供应商配置、真实验收与账务记录放在仓库外的私有运维目录。公开文档仅保留脱敏步骤与示例，凭据存入密钥管理系统。

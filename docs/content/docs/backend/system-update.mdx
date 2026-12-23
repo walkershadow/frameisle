@@ -66,16 +66,18 @@ description: Host Updater、Release 检查、数据库备份迁移、健康验�
 
 ## 安装与升级约束
 
-FrameIsle 受管部署使用 [本仓库的 Release](https://github.com/walkershadow/open-ai-canvas/releases)。已有部署无需因分支调整重装或更改更新器。首次部署时先核对同一标签下的三个镜像、两架构 Host Updater 和 `SHA256SUMS`。
+FrameIsle 受管部署使用 [本仓库的 Release](https://github.com/walkershadow/frameisle/releases)。GitHub 仓库名与 GHCR 镜像前缀独立。首次部署时先核对同一标签下的三个镜像、两架构 Host Updater 和 `SHA256SUMS`。
 
-安装脚本沿用上游默认值。部署 FrameIsle 时应显式指定以下来源，避免混用两个项目的产物。
+当前分支的安装脚本默认使用 FrameIsle。旧标签中的脚本可能仍指向上游，使用历史版本时请显式设置下表中的来源。
 
 | 参数 | 来源 |
 | --- | --- |
-| `REPOSITORY` 与更新器服务的 `CANVAS_UPDATER_REPOSITORY` | `walkershadow/open-ai-canvas` |
+| `REPOSITORY` 与更新器服务的 `CANVAS_UPDATER_REPOSITORY` | `walkershadow/frameisle` |
 | `IMAGE_REPOSITORY` | `ghcr.io/walkershadow/open-ai-canvas` |
 | `REPOSITORY_REF` 与 `CANVAS_IMAGE_TAG` | 同一已核实的 FrameIsle Release 标签，包含 v 前缀 |
 | `COMPOSE_URL` 与 `UPDATER_INSTALL_URL` | 本仓库同一标签下的 `docker-compose.deploy.yml` 和 `scripts/install-host-updater.sh` 原始文件地址 |
+
+已有部署迁移时，确认没有进行中的更新、回退或来源检测。备份更新器配置，检查 systemd 的服务、覆盖文件和 EnvironmentFile，确保生效的 `CANVAS_UPDATER_REPOSITORY=walkershadow/frameisle`。修改单元后运行 `systemctl daemon-reload`，只重启 `open-ai-canvas-updater.service`，再在后台执行“检查更新”和“测试连通性”。无需重装或重建业务容器。保留 `open-ai-canvas-host-updater-linux-*` 附件名、原安装目录及数据卷。
 
 安装后核对后端、前端及 Agent 镜像固定到对应摘要，并确认 systemd 更新器的仓库配置持久生效。生产环境不跟踪 latest。
 

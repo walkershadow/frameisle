@@ -8,7 +8,7 @@
 
 - [后端持久日志与请求排障](content/docs/backend/persistent-logs.mdx)：按天归档、14 天保留、请求响应脱敏及部署验收。
 
-- [FrameIsle 分支与发布](content/docs/backend/frameisle-ci-scope.mdx) · [版本与更新器](https://github.com/walkershadow/open-ai-canvas/releases)
+- [FrameIsle 分支与发布](content/docs/backend/frameisle-ci-scope.mdx) · [版本与更新器](https://github.com/walkershadow/frameisle/releases)
 
 用户要求部署服务器时，默认使用 FrameIsle Release 镜像、`docker-compose.deploy.yml` 和 Host Updater。本地 SQLite 构建与自定义 Compose 不属于后台在线更新管理范围。
 

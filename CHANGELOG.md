@@ -1,6 +1,8 @@
 # CHANGELOG
 ## Unreleased
 
+- FrameIsle 仓库与更新源改为 `walkershadow/frameisle`，保持原有镜像、更新器附件名及数据目录。官方基线 v1.8.7.2 / `732b7c37100028300be9075cfc1e30c16333e18a`。
+
 - FrameIsle 公开文档与生产记录分离，main 为稳定分支，版本标签触发发布。官方基线仍为 v1.8.7.2 / `732b7c37100028300be9075cfc1e30c16333e18a`。
 
 ## v1.8.7.2.36
