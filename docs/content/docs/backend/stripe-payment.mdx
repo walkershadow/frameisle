@@ -5,145 +5,15 @@ description: Stripe Checkout 安装、支付渠道配置和测试验收
 
 # Stripe 支付插件
 
-## 生产验收发现的收银路径兼容问题
-
-真实 Stripe Checkout 返回了 `https://checkout.stripe.com/g/pay/<session>`；1.2.0 插件和固定回调宿主只允许 `/c/pay/<session>`，导致 Stripe 已创建未付款 Session 后本站下单失败。修复同时覆盖插件创建、查询、关闭与宿主固定回调 Session 绑定，仍严格限定 HTTPS、Stripe 域名、合法 Session ID 和当前订单身份。
-
-本地插件版本为 1.2.1；必须与修复后的宿主一同部署，不能仅更新插件或绕过验签入账。专项覆盖两种路径的创建/查单/关闭、恶意域名/路径拒绝，以及 `/g/pay/` 通知重复投递仅入账一次。真实付款尚未验收，管理员计划使用 USD 1，普通商品维持 USD 10 起。
-
-FrameIsle 当前已部署 v1.8.7.2.2 / Stripe 1.2.0，固定地址为 `https://frameisle.xprismai.com/api/payments/notify/stripe`，接收配置已初始化；Stripe 独立端点已启用，本站充值因上述兼容问题暂时关闭。公开无签名请求拒绝且账务无变化的先前验收见 [正式发布与接线验收](./frameisle-release-1-8-7-2-2)。下方版本路径配置和本地补验保留为历史阶段记录，不代表还需随渠道保存修改 URL。
-
 安装 `official-payment-stripe.yingce-plugin` 后，在后台支付渠道启用 Stripe。插件使用独立 RPC 可执行文件，不把支付密钥交给浏览器。支持一次性银行卡充值、查单、过期关单、签名回调；不支持订阅、自动退款和账单下载。
 
 ## 配置
 
-以下为线上 v1.8.7.2.1 / Stripe 1.1.0 的版本路径配置。准备升级固定回调时，改按下方「固定回调实现」与 [v1.8.7.2.2 发布切换方案](./frameisle-release-1-8-7-2-2) 操作；不要把旧版每次保存后更新 URL 的要求用于新版。
-
-1. 填写独立且稳定的 `siteId`（FrameIsle 使用 `frameisle`）、服务器公网 HTTPS 地址、Stripe Secret Key（`sk_test_` 测试或 `sk_live_` 正式）、Webhook Signing Secret（`whsec_`），选择 USD 或 CNY 结算。已有历史订单后不能更改渠道身份（Secret Key、siteId）。
-2. 从管理员接口 `/api/admin/payments/providers` 获取 Stripe 的最新 `configId`，按 `/api/payments/notify/stripe/<配置ID>` 组成完整回调地址，再登记到 Stripe Dashboard。当前支付配置抽屉未直接展示/复制此 URL，不能要求用户寻找不存在的复制按钮；每次保存（包括启用）都会生成新配置 ID，须在最后一次保存后更新并核对端点 URL。首次可通过后台 API 保存关闭且无密钥的草稿；当前前端即使关闭渠道仍校验必填密钥，不能把 API 支持等同于表单支持。填入对应 signing secret 后，将同一端点更新到最终 URL，完成验收才开放充值。保留历史订单所需的旧配置/端点。订阅 `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.expired`。
+1. 安装与宿主匹配的 Stripe 插件，配置独立且稳定的 `siteId`、公网 HTTPS 域名和对应环境的服务端密钥。
+2. 在 Stripe Dashboard 注册后台展示的固定回调地址 `https://example.com/api/payments/notify/stripe`，将对应签名密钥保存在后台。
 3. 默认未支付关闭时间 60 分钟，允许 31 分钟至 24 小时。启用前确认充值商品与结算货币；跨币种按系统中已有的 USD/CNY 汇率处理。插件不自行引入额外汇率。
 4. 用户充值时跳转 Stripe 托管页面。成功跳回只是展示，必须由签名回调或服务端查单确认 `complete` 且 `paid` 后才增加积分。
 
-测试密钥与正式密钥、回调签名密钥应配套。不得将 `pk_` 可发布密钥填入 Secret Key。当前只支持 Stripe 标准托管地址 `https://checkout.stripe.com/c/pay/cs_...`，不支持自定义 Checkout 域名。Session 标识从宿主持久化的收银地址提取；缺少地址或格式变化时查单明确失败，不重复创建 Session。
-
 ## 验证与部署
 
-### 固定回调实现（现已部署，本节记录设计与本地验证）
-
-Stripe 插件 1.2.0 与宿主一起升级后，推荐固定 `https://frameisle.xprismai.com/api/payments/notify/stripe`。后台展示可复制的地址、订单配置 ID/版本及独立接收配置状态。普通保存渠道参数不再改变回调地址，也不需改 Nginx；订单的不可变配置版本继续保留。
-
-首次先保存完整但关闭的渠道配置，再点击「初始化接收端」。不填写新密钥时，服务器从现有加密配置导入，不向浏览器返回真实值；schema 迁移和只读 GET 不自动导入。初始化后 Signing Secret 使用独立控件管理，普通渠道表单隐藏旧字段并拒绝从该写入路径修改。新安装也走同一初始化流程，不自动开启收款。
-
-轮换接受当前密钥及最多一个有效旧密钥，过渡 0-72 小时（默认 0，即立即替换），到期以 UTC 时刻判断；可以立即撤销旧密钥。活动过渡必须先结束或撤销才能再次轮换。后台不调用 Stripe 控制台轮换 API，操作人须使两端轮换安排一致。修订冲突应刷新再操作，密钥不进入响应、审计或日志。
-
-通知先用独立接收配置验签，然后定位本地订单，用历史配置复核站点/环境/币种/订单与已保存 Session。订单配置内的旧签名密钥不再决定新投递的真实性。合法他站事件零写入；错误签名、未知订单、错 Session 拒绝；金额冲突沿用持久通知恢复，不增加余额。查单和关单仍使用订单原版本，已撤销的 API Key 不会因保留版本而重新有效。
-
-部署顺序：备份 → 同步升级宿主及 1.2.0 插件/执行自有 schema 5 → 保持充值和外部新 webhook 关闭 → 管理员初始化 → 一次性精确放行固定 POST 路径并更新 Stripe URL → 验收无签名拒绝与零入账。现有版本路径在应用内保留，初始化后也使用独立签名配置，不能绕过密钥撤销；是否保留网关旧路径应依据未完成订单/投递情况决定。初始化后不要仅回滚到旧宿主，否则会重新采用历史签名密钥，需先停用接收端并进行受控恢复。
-
-本节最初只完成本地实现和合成数据验证；后续获授权部署与切换结果见页首链接。以下按版本 URL 的接线记录为旧版本历史证据。
-
-### 固定回调本地强化验收
-
-本轮使用专属 PostgreSQL 17 容器、每轮随机 `stripe_process_*` schema、两个独立 Go 测试子进程、真实 Gin/Service/GORM 和 Stripe 1.2.0 RPC。仅合成管理员、订单、余额及签名密钥，不连接真实 Stripe；新充值、注册、Google 登录与余额迁移保持关闭。
-
-| 验收项 | 实际结果 |
-| --- | --- |
-| 两进程同时初始化、同修订轮换 | 每组恰好一个成功写入，脱敏审计各一条；未丢失更新 |
-| 24 次相同事件 + 24 个不同事件同时通知同一订单 | 新旧 URL、当前/过渡密钥混合投递；25 条去重通知、1 条积分收入、余额 1000000 微积分 |
-| 撤销、到期与重启 | 两进程均拒绝已撤销旧密钥；持久 UTC 到期后均拒绝过期密钥；两服务重启后当前密钥有效、旧密钥仍无效，不重复入账 |
-| Docker linux/amd64 与 linux/arm64 | 实际执行对应 canonical Stripe 插件二进制；每架构 10 项 RPC 通过，容器 `--network none --read-only`。amd64 在 ARM 宿主上由 Docker 模拟运行 |
-| 真实 Chrome 管理后台 | 实际登录合成管理员；复制 URL、导入、1 小时过渡轮换、撤销、非法输入拒绝、保存渠道 v2 后 URL 不变、刷新持久化及明暗主题均通过 |
-| 浏览器操作后的数据库 | 接收修订 3、过渡密钥已清除、渠道版本 2 且全部关闭；26 条通知均处理完成，仍只有原来的 1 条合成收入；迁移单及启用每日策略均 0 |
-
-浏览器发现 PostgreSQL 时间响应可带 `+08:00`，原界面直接展示却标注 UTC；已改用 ISO UTC 显示，补充偏移时间组件回归并现场复验。到期判断始终比较绝对时间，未改账务或到期语义。UI 用真实应用路由和合成账号，未使用静态仿制页面；Vite 使用空 envDir，未加载真实 `.env`。
-
-最终自动并发/到期/重启回归 21.43 秒（Go 包 23.555 秒）；含人工浏览器停留的一轮为 395.02 秒。前端专项四项组件交互、typecheck、lint 通过。两个随机 schema 均已自动删除，专属 PostgreSQL 容器及匿名卷、测试 HTTP 进程和本轮 Vite 已清理。日志与截图保存在 Git 忽略的 `.local/cache/stripe-*`，不提交测试数据、账号会话或密钥。
-
-复跑入口：仅向 `CANVAS_TEST_STRIPE_POSTGRES_DSN` 提供本机专属测试库 URL（主机必须是字面量 `127.0.0.1`，库名包含 `test`），执行：
-
-```sh
-cd backend
-go test ./internal/handler -run '^TestStripeWebhookPostgresMultiProcess$' -count=1 -v -timeout=5m
-```
-
-如需真实浏览器，设置 `CANVAS_TEST_STRIPE_BROWSER_HOLD_FILE` 为本地临时完成标记路径，并将 timeout 调整为 40m；测试在并发阶段完成后输出同路径 `.json`（只含合成登录信息、后端地址和 schema），保留环境最多 30 分钟。使用真实 Vite 页面、回环监听和空 envDir，把 `VITE_API_PROXY_TARGET` 指向其中 `backendURL`。浏览器结束后创建完成标记；测试检查钱包未变化后自动清理 schema/子进程。不要将此装置指向现有部署库。
-
-Docker 从仓库根目录执行，两个架构分别运行；容器验收覆盖 canonical 插件实际运行，不等同整套 Release 镜像、Host Updater 或生产网关验收：
-
-```sh
-docker buildx build --platform linux/amd64 -f scripts/stripe-webhook-acceptance.Dockerfile -t frameisle-stripe-acceptance:amd64 --load .
-docker run --rm --network none --read-only --platform linux/amd64 frameisle-stripe-acceptance:amd64
-docker buildx build --platform linux/arm64 -f scripts/stripe-webhook-acceptance.Dockerfile -t frameisle-stripe-acceptance:arm64 --load .
-docker run --rm --network none --read-only --platform linux/arm64 frameisle-stripe-acceptance:arm64
-```
-
-尚未执行真实 Stripe 服务端投递、付款、生产路由切换或新 Release 发布。本轮没有推送、部署或修改线上开关，旧站端点不动。
-
-### 当前独立 webhook 接线验收
-
-用户已创建并停用 `FrameIsle Checkout` 端点；本次控制台只读确认「已禁用」，旧站端点仍「使用中」，未改动。新站管理 API 仅回读配置 ID、版本、开关和密钥 configured 标志：版本 2，`configId=93e32be899fe8e96c54f20362adf4b3d`，两项密钥均已配置，渠道 `configEnabled=false`、`enabled=false`。没有读取真实密钥。
-
-最终 URL：`https://frameisle.xprismai.com/api/payments/notify/stripe/93e32be899fe8e96c54f20362adf4b3d`。
-
-us1 外层 Nginx 已仅为此完整路径放行 POST，正文上限 1 MiB，不缓存、不自动重试；其他公网路径保持维护拦截，管理员回环通道保留。原配置已备份，`nginx -t` 通过后重载。长字符串 map 键首次触发 bucket 限制，配置校验失败即恢复，未重载失败配置；最终采用首尾锚定的大小写敏感规则与精确 location，未扩大路径范围。
-
-| 实际公网检查 | 结果 |
-| --- | --- |
-| 当前回调 POST `{}`，不携带 Stripe-Signature | HTTP 400，正文 `invalid` |
-| 当前回调 GET | HTTP 405 |
-| 上一版本回调 GET | HTTP 503 |
-| 首页、登录页、支付订单路径 GET | HTTP 503 |
-| 请求前后数据库对比 | 支付订单、通知、积分流水均 0；1 个钱包的余额/预留额/版本/更新时间指纹完全一致 |
-| 关闭状态 | Google 登录、公开注册和支付渠道关闭；启用支付配置、每日策略、迁移单均 0 |
-
-初次 Python 探测受到本机 HTTP 代理影响返回统一 403，不计入通过证据；上述结果来自绕过本机代理的公开 HTTPS 请求。未发送 Stripe 测试事件、未访问支付接口、未产生入账；这只证明无签名请求拒绝，不代表有效签名投递和真实支付闭环已验收。迁移开关未修改，新端点继续禁用。
-
-配置采用不可变版本：每次「保存新版本」创建新的配置记录和 ID，订单保存 `ProviderConfigID`，历史订单继续使用原配置。当前实现把配置 ID 放入通知 URL，因此保存凭据、参数或启用开关后，都需要核对新的 URL，并同步 Stripe 端点与网关精确放行路径。重启、时间经过或正常支付不会改变 ID。此机制是本站实现，不是 Stripe 要求；ID 不是密钥，也不是 Stripe 的 `we_` 端点 ID。
-
-当前后台没有直接显示/复制配置 ID 的控件。管理员登录后可打开 `/api/admin/payments/providers`，在 `data.providers` 中找到 `id="stripe"`，查看 `configId`、`version` 和脱敏 `secretConfigured`；也可从保存配置请求的响应 `data.provider.configId` 查看。只读取这些字段，不读取或分享真实密钥。历史订单未结束时不能删除旧配置或关闭其必要回调路径；本站当前订单数为 0，本轮只放行版本 2。
-
-### 独立 webhook 初始准备记录（历史阶段）
-
-以下保留初始无密钥草稿阶段证据；当前状态以上节验收为准。
-
-已通过用户登录的 Stripe Dashboard 查看 AI Creator 账户的接收端列表，旧站 `https://ai-creator.xprismai.com/api/stripe/webhook` 显示「使用中」、3 个事件，未编辑或禁用。未打开 API Key 或签名密钥详情，也未读取事件正文、发测试通知或创建支付。
-
-新建向导中的可确定项已填为以下草稿，**未提交创建，不代表服务器端已保存**；浏览器刷新或关闭可能丢失草稿：
-
-| Stripe 字段 | 确定值 |
-| --- | --- |
-| 接收端名称 | `FrameIsle Checkout` |
-| 范围 | 您的账户；不选 Connect 子账户 |
-| 有效载荷 | 快照（Snapshot）；不选 Thin，当前插件直接解析事件内完整 Session |
-| API 版本 | `2025-02-24.acacia`，与当前插件固定请求版本一致；已确认控制台可选，不使用向导默认的 `2026-02-25.clover` |
-| 接收端类型 | Webhook 端点 |
-| 事件 | `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.expired`；不选全部事件 |
-| 描述 | FrameIsle checkout notifications. Independent endpoint; metadata.site=frameisle. Keep the existing AI Creator endpoint unchanged. |
-| URL | 待正式新站生成 `https://frameisle.xprismai.com/api/payments/notify/stripe/<配置ID>`；不能使用本机 ID、占位符或旧站路径 |
-
-描述中的 site 只是备注，不是 Stripe 过滤条件；两站事件仍由各自应用验签后判定归属。当前页面处于旧站使用的账户上下文，尚未创建新接收端；测试环境与正式环境必须分别准备端点和对应凭据，不能拿正式端点做沙盒投递。
-
-新站 us1 已正式部署，通过真实管理 API 保存并回读了无密钥关闭草稿：`siteId=frameisle`、`publicBaseUrl=https://frameisle.xprismai.com`、结算 USD、未支付关闭 60 分钟；配置版本 1，`configEnabled=false`、`enabled=false`，`secretKey` 和 `webhookSecret` 的 configured 标志均为 false。真实草稿 ID 已保存在服务器，本地脱敏核对日志不作为最终 URL 的长期来源；保存密钥后必须重取最新 ID。
-
-公网统一返回 503，Stripe 无法投递；本轮没有创建外部 webhook，也没有打开通知路由或发送测试事件。不要为绕过 503 把旧站端点指向新站。后续应单独安排通知路径的受控放行，保持登录、充值下单和迁移关闭，再核对 TLS、签名及投递。
-
-剩余步骤及分工：
-
-1. 关闭草稿和持久配置 ID 已在正式新站生成；下一步确认准备测试环境还是正式环境，推荐先在隔离测试环境验收。用户不需自行编造配置 ID。
-2. 用户/配置负责人在安全界面写入同环境 Stripe Secret Key，不在聊天或 Git 传递。创建独立端点后，由用户保管并安全填写该端点 signing secret；助手不读取真实值。
-3. 保存凭据或启用都会生成新的配置 ID，最后由管理员 API 读取非敏感 `configId`，更新同一 Stripe 端点到最终 URL，并保留历史订单所需配置。新端点开始接收事件前先保证路由可达；若先建立外部端点，应保持禁用直到接线完成，避免接收旧站共享账户的实时事件并产生失败重试。旧站端点始终保留。
-4. 另行安排隔离测试模式通知与钱包闭环验收，再决定开放充值；本轮未创建端点、未发送测试或付费请求。Google 登录及双站迁移入口未操作，继续关闭。
-
-FrameIsle 替代 ai-creator，按同一业务共用 Stripe 商户账户推进，允许两站同时运行。旧站保留 `metadata.site=seedance-cheap` 和 `/api/stripe/webhook`；新站使用 `metadata.site=frameisle` 和独立的配置版本通知 URL。两个端点分别配置各自的 signing secret；不能覆盖旧站端点或复用其签名密钥。独立端点仍可能收到他站事件，不能依赖 Stripe 按网站自动分发。
-
-插件 1.1.0 创建 Session 时写入站点、订单 metadata 和 client reference，创建幂等键包含站点；创建结果、查单、关单及本站通知均校验归属。仅当原文验签、环境、事件类型和 Session 身份均通过，且合法 site 明确属于另一站时，返回 `ignored=true`，宿主回复 200，不创建通知、账单或钱包流水。缺失 site、错误签名、本站未知订单和错误配置端点均拒绝；本站金额冲突沿用持久通知重试机制，不增加余额。本站重复成功通知只入账一次。
-
-合成签名、替身 HTTP、隔离 SQLite 与实际 RPC 包专项覆盖上述边界，不连接真实 Stripe。无 site 的早期测试订单不自动认领；启用前确认没有此类未结束订单，宿主与插件一起升级。实际 Stripe Dashboard 配置、测试模式投递及上线验收另行安排，本轮不部署或支付。
-
-先在 Stripe 测试模式下验证付款成功、取消返回、过期、重复通知、错误签名和金额不匹配。测试模式积分也属于当前站点账户数据，请使用专门测试账号与商品。真实付款验收需要运营方填写凭据，代码测试不会访问 Stripe 实付接口。
-
-`sh plugin-packages/build-packages.sh --payment official-payment-stripe` 单独构建六个平台的支付插件；默认完整支付包构建也包含 Stripe。插件与宿主须一起升级：`query_order` 和 `close_order` 使用宿主新增的可选 `CheckoutValue` 字段，其它支付插件无需使用。
-
-不支持自动交易账单对账时，后台返回明确错误，请在 Stripe Dashboard 人工核对。接口与安全细节见插件包中的 `docs/interface.md`。
-
-参考：[创建 Checkout Session](https://docs.stripe.com/api/checkout/sessions/create)、[Webhook](https://docs.stripe.com/webhooks)。
+使用测试环境确认无签名通知被拒绝、重复投递只入账一次、跨站事件不入账。插件 1.2.1 与配套宿主支持 Stripe Checkout 的 `/c/pay/` 和 `/g/pay/` 路径。轮换签名密钥时应覆盖在途订单并验证过渡期结束后旧签名被拒绝。

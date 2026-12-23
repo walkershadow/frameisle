@@ -5,7 +5,7 @@ description: 新站用户发起、签名站间适配、原子入账和再次迁�
 
 # 双站 USD 余额迁移（P5 新站侧）
 
-本页描述已实现的新站合同，**不是已上线的双站迁移**。海外版会话已按合同推进源站 authorize/exchange/reserve/status/commit/release、hold 与累计转出实现；具体完成和验收证据见下方对齐记录。新站默认关闭入口，双方实现、协议交叉验收、密钥和白名单齐全前不得开启。本会话不修改 Workbench；源站由海外版会话负责，不启用每日赠送，不做付费测试。
+新站默认关闭迁移入口。启用前核对双方协议、密钥和白名单。旧站发起的流程见[授权交接](./balance-migration-source-entry)。
 
 ## 用户和管理员入口
 
@@ -70,20 +70,6 @@ snapshot 为下列固定顺序的结构，Go `encoding/json.Marshal` 的无空�
 
 ## 共用向量与无付费联调方案
 
-### 当前对齐记录
-
-源站实现已由海外版会话提交 `18a356423dc1c2a7d5e38b6c9cea90dc938a4e51`，入口为 `src/lib/balance-migration/{protocol,http,service,paid}.ts`。路径、snake_case 字段、直接 JSON 响应、取消的空证明字段，以及源站 `reserved/committed/released` 状态已与新站只读核对；双方实际 Go/TypeScript 实现均通过同一固定向量。源站 authorization_version 接受非负 int32，新站从 1 开始递增，不能向源站发送超出其范围的授权版本。后续已完成隔离双站 HTTP 联调；签名向量、隔离联调与部署验收分别记录，不表示已部署。
-
-海外版会话报告：6 项隔离 PostgreSQL 专项、补充边界测试、原有 144 项单元测试、TypeScript 检查及新增迁移 SQL 的临时 schema 验证通过。新站在同一本机临时实例的独立随机 schema 完成 12 路同单入账测试，余额只加一次、仅一条流水；测试后 schema 清理，源站会话也已清理临时容器。没有真实渠道调用、部署或付费测试。
-
-配置分工：新站仍使用 `CANVAS_BALANCE_MIGRATION_*`，源站使用 `WB_MIGRATION_ENABLED`（关闭）、`WB_MIGRATION_SITE`、`WB_MIGRATION_PEERS`（目标站与可接受 key_id 白名单）、`WB_MIGRATION_KEYS`。新站 SOURCE_SITE 必须等于旧站 SITE，新站 SITE 必须位于旧站 PEERS。源站响应身份无法识别时拒绝，新站不据此创建 reserve。
-
-源站通过现有 BalanceSyncJob 同步目标用户的绝对余额，保留减额在途延后及版本保护；迁移记录 syncStatus 由同步结果更新。新站 completed 重放 commit、released 且尚未同步重放 release，获取持久最新同步状态，不重新转款。源站实现及测试装置由海外版会话单独提交；本页区分源站局部测试和新站驱动的真实双站 HTTP 专项。
-
-机器可读向量为仓库 `backend/internal/balancemigration/testdata/contract-v1.json`，由新站 Go `TestBalanceMigrationSharedContractVector` 消费，Workbench 必须由实际 TypeScript 签名/序列化实现读取同一份内容核验。固定期望值独立用 Python hashlib/hmac 计算，不在测试里用被测函数生成期望。其中 secret、账号、nonce 均为公开测试值，绝不能用于部署；固定时间戳仅用于纯算法测试，HTTP 验证使用当前 UTC 时间和新 nonce。
-
-向量包含 `500001 quota → 100000200 微积分`、中文、`<>&`、换行、U+2028/U+2029、GET 空 body、POST body、请求和 200/404 响应目的。固定快照哈希为 `16c1f8eae7d449216d93053ea89198cafda5aa6cc52526cd53e8b339d891c994`。POST 向量中的 body 用于验证字节签名，**不是 reserve 的业务入参示例**；实际 reserve 字段仍以上述 HTTP 合同为准。
-
 ### 职责和准备
 
 - 新站会话维护登录接口、状态协调、入账/取消事务、原钱包流水、恢复 UI 和本页。海外版会话维护 Workbench 登录授权、持久授权码/票据绑定、nonce、hold/累计转出、所有旧站余额读写路径和 new-api 同步；本会话不写 Workbench。
@@ -136,20 +122,6 @@ go test ./internal/handler -run '^TestBalanceMigrationTwoSiteHTTP$' -count=1 -v 
 
 场景包含：reserve 已落库后真实超时、commit 已落库后断连接、reserve 丢回复后取消且 release 已落库再超时；每组再以 6 个并发 HTTP 请求恢复，同单重复查询最终结果。断言两侧快照、余额/hold/累计转出、新站唯一收入流水、旧站唯一 hold/release 流水及 new-api 替身绝对额度。额外断言 reserve 后新增旧站额度仍留旧，900 quota 赠送始终不迁移，真实同步 deferred→failed→succeeded 不重复转款。该入口不覆盖真实 OAuth 浏览器授权、Next.js 页面/路由部署、网关或跨主机网络。
 
-### 已通过结果
-
-最终命令通过：`TestBalanceMigrationTwoSiteHTTP` 82.97 秒，handler 包 85.615 秒。两次真实 30 秒超时沿用生产客户端默认值，并验证 HTTP 502 后持久状态可恢复；并发中允许已知状态冲突 409，最终必须成功且唯一入账。关闭新发起后 HTTP 403、原单恢复成功也有断言。
-
-新站专项提交 `b0d460a1`，源站装置 `048767b`，源站最终验收记录 `7fd1b4d7b94eedb0b12bb91ab24a446bca0da5a7`。新站日志保存在本地忽略目录 `.local/cache/p5-twosite-http-final.log`，不提交测试数据库。双方已确认新站随机 schema/HTTP 服务清理，源站 HTTP harness 正常退出，专属 PostgreSQL 容器/匿名卷及新站无持久化 Redis 容器删除；未触碰其他服务、线上配置或真实账号。
-
-| 故障场景 | 新站收入流水 | 新站收入微积分 | 旧站最终付费 quota | new-api 替身总 quota（含留旧赠送） |
-| --- | --- | --- | --- | --- |
-| reserve 超时；随后旧站新增 1000 quota | 1 | 100000200 | 1000 | 1900 |
-| commit 断连接；同步 deferred→failed→succeeded | 1 | 100000200 | 0 | 900 |
-| 取消后 release 超时并重复恢复 | 0 | 0 | 500001 | 500901 |
-
-三组最终 hold 均为 0、sync_status 均为 succeeded；每组 reserve 请求仅一次、源站 hold 流水仅一次。取消组先实际同步减额到 900，释放后恢复到 500901；替身操作记录精确为 subtract 500001 / add 500001 各一次，排除了上游额度未改变而误通过。首轮因测试 CA 注册顺序错误在业务请求前失败，修正为先设置根证书回退开关再注册测试 CA 后通过，未放宽生产 HTTPS 校验。未修改业务代码、生产开关或真实渠道配置。
-
 ## 多实例与浏览器验收装置
 
 `TestBalanceMigrationMultiProcessRecovery` 位于 `backend/internal/handler/balance_migration_process_test.go`，通过 `os/exec` 启动两个独立 Go 测试进程，各自注册真实 `RegisterCanvasAPI`，共享独立 PostgreSQL schema、Redis 和临时设置密钥目录。每个场景先从两个实例竞争发起，要求只有一个活动 ID；在资金持久化边界通过代理屏障暂停，执行真实 SIGKILL，核对新 PID 后从两个实例发起 6 路恢复。不是仅关闭 HTTP 连接或重新构造 Service。
@@ -170,14 +142,6 @@ go test ./internal/handler -run '^TestBalanceMigrationMultiProcessRecovery$' -co
 测试 TLS 代理对页面使用标准 ReverseProxy，支持 302/Set-Cookie、流式 HTML 和 WebSocket；资金接口继续用可控屏障。早期测试代理自动跟随 302、缺少 WebSocket 支持导致浏览器拿不到 Cookie/Next 客户端未初始化，已修复装置并以 HMR 连接和真实 React 事件绑定确认，未放宽生产鉴权。Chrome 仅在本轮临时 profile 接受测试自签名证书；这不代表生产证书或 Google OAuth 验收。
 
 浏览器脚本断言：首次真实授权/迁移完成、原单刷新到同步成功、默认不能再次发起；管理员必须填写原因后才能开放一次，再授权审计恰好一条；旧站模拟补入 500000 quota 后第二次迁移完成，第三次禁用；新站合计应为 200000200 微积分、恰好两条迁移收入流水。截图和结果保存到本地忽略目录 `.local/cache/p5-browser/`，不提交 Cookie、授权码、测试数据库或浏览器 profile。
-
-### 已通过结果
-
-最终 `TestBalanceMigrationMultiProcessRecovery` 通过，测试 386.81 秒（含浏览器保留环境），handler 包 395.537 秒。reserve/commit/release 子场景分别 3.45/2.64/6.52 秒；前两组各一笔 100000200 微积分收入，释放组零入账，重启后两实例均恢复到同一最终状态。源站独立 SIGKILL 三边界及双进程 6 路重放亦由海外版会话验证通过。
-
-新站多进程专项提交 `cce6fc1f`，浏览器专项提交 `6999c454`。gofmt、脚本 Prettier 和 diff 检查通过；本轮只新增测试与更新文档，不重复执行全量构建或付费请求。
-
-浏览器脚本全流程通过，已核对真实钱包及管理员页面截图：两次迁移均 completed、同步 succeeded，合计 200000200 微积分且恰好两条迁移收入；管理员再授权原因写入唯一审计，第三次发起禁用。最终日志位于本地忽略目录 `.local/cache/p5-process-browser-final.log`、`.local/cache/p5-browser-final.log`，结构化结果为 `.local/cache/p5-browser/result.json`。新站测试进程、随机 schema、Vite、临时 Chrome profile 和 Redis 已清理。海外版最终记录提交 `946716d`，确认源站 Next/harness、临时副本和专属 PostgreSQL 容器及卷已清理。未修改生产业务代码，未推送或部署。
 
 ## 隔离网关、密钥轮换与退款竞争
 
@@ -217,186 +181,6 @@ Workbench 专项提交 `3f5bb5c`，使用真实 `tasks.refreshTasks → refundQu
 
 新站另补端到端 `refund-held`：初始 600001 quota、合成预扣 100000、冻结 500001 后丢回复，再调用真实退款路径两次并恢复原单。最终新站只入账 100000200 微积分一次，旧站保留退款 100000 和赠送 900，上游替身为 100900；重复退款仅一条退款流水。
 
-## 待配置与上线阻塞
+## 上线前检查
 
-us1 的待执行部署拓扑、关闭状态初始化、Google/Stripe 接线顺序和回退方案统一见 [FrameIsle us1 部署与上线清单](./frameisle-us1-launch)。服务器资源与工具状态已只读复核，尚未选定可部署 Release，未安装或启动服务。
-
-当前执行入口为下方「上线前最小清单」；后面的只读核实记录保留证据来源，不把历史运行状态当作本轮重新实测。
-
-### 上线前最小清单
-
-Google 的最新操作结果见下方「Google 配置填写对照」；后文 Auth Platform 未配置的表述为此前只读快照，已由本次品牌初始化更新。客户端与新站后台仍未启用。
-
-#### Google 配置填写对照
-
-最新补齐：用户已自行完成客户端创建及密钥处理，未由助手读取密钥或打开客户端详情。品牌页首页已保存为 `https://frameisle.xprismai.com`，页面确认 `Branding changes saved!`；授权域 `xprismai.com` 已存在并保留，未重复添加。页面仍显示 Testing。隐私政策和服务条款链接保持空白，未发布或启用登录。
-
-政策复用只读核实：仓库 `auth/registration.go` 仅维护注册协议标题与纯文本正文，`auth-form-parts.tsx` 使用弹窗展示；未发现独立隐私政策/服务条款公开路由或现成正文文件。本机公开 `/api/auth/settings` 返回 `googleEnabled=false`、标题「FrameIsle服务协议」，未返回正文。因此只能复用现有配置/展示能力，不能把标题或登录弹窗当作 Google 所需的公开政策页面。此结论针对当前仓库和本机实例，不代表已部署的正式站。
-
-后续需准备真实政策正文与无需登录的公开页面，再填入已验证可访问的 URL；隐私政策、服务条款分别核对，不猜测 `/privacy` 或 `/terms` 已存在。本轮未改业务代码、未部署、未读取密钥，未改变登录或迁移开关。
-
-已在项目 frameisle 的真实控制台创建 OAuth 品牌，页面确认 `OAuth configuration created!`。应用名 `FrameIsle`，支持邮箱和开发者联系邮箱均按用户明确确认使用其当前 Google 账号邮箱（不在仓库记录个人地址）；选择 External，向导说明初始处于 Testing。用户已在操作当下确认同意 Google API Services User Data Policy。未发布到 Production，未添加测试用户，未读取任何真实密钥。
-
-此前由助手填好 Web 客户端表单：类型 Web application，名称 `FrameIsle Web`，授权重定向 URI 为 `https://frameisle.xprismai.com/api/auth/google/callback`。用户随后确认已完成最终创建和凭据处理；以下客户端字段保留准备时的证据，不表示已重新读取最终客户端配置。
-
-| 控制台字段 | 具体内容与处理方式 | 当前状态 |
-| --- | --- | --- |
-| 项目 / App name | frameisle / `FrameIsle` | 已创建品牌 |
-| User support email / Contact Information | 用户确认的当前 Google 账号邮箱 | 已填写并提交 |
-| Audience / 发布状态 | External；先保持 Testing，不发布 Production | 已选择 External；未执行发布 |
-| Application type / Name | Web application / `FrameIsle Web` | 客户端表单已填写，未提交 |
-| Authorized redirect URIs | `https://frameisle.xprismai.com/api/auth/google/callback` | 表单已填写，未提交；不能使用旧站 `/api/auth/callback/google` |
-| Authorized JavaScript origins | 当前为服务端授权码流程，留空 | 未添加；不启用浏览器 Google SDK |
-| AI-powered agent 选项 | 不勾选；这是用户登录客户端，不是外部 MCP 授权 | 未勾选 |
-| Data Access | 代码仅请求 `openid`、`profile`、`email` | 未操作控制台权限页；如登记范围，仅登记这三项，不增加其他 Google API 权限 |
-| 首页 / Authorized domains | `https://frameisle.xprismai.com` / `xprismai.com` | 首页保存成功；授权域已存在并核实，无需重复添加 |
-| 隐私政策 / 服务条款 / Logo | 使用真实已发布页面和正式素材，不猜 URL | 待用户指定或上线后核实可访问性；本轮未部署 |
-| Test users | 专用验收 Google 账号 | 待用户指定；联系邮箱不自动等同验收账号 |
-| Client ID / Client Secret | Google 创建客户端后生成；密钥仅由用户安全保管并注入后台 | 用户确认已创建并处理密钥，助手未读取；不要贴聊天或提交 Git |
-
-新站后台路径 `/admin/settings/access` →「是否开放 Google 登录」，对应如下；当前正式站尚未部署，不把本机后台当正式配置，本轮未操作任何后台设置：
-
-| 新站字段 | 对应值 | 谁处理 |
-| --- | --- | --- |
-| 客户端 ID（clientId） | 上述 Web 客户端生成的 ID | 创建后填写，可核对非敏感 ID |
-| 客户端密钥（clientSecret） | 同一客户端的 Secret | 用户/配置负责人安全填写；不读取或输出真实值 |
-| 本站回调地址（redirectUrl） | `https://frameisle.xprismai.com/api/auth/google/callback` | 已确定，后续可直接填写 |
-| 在登录与注册页显示 Google（enabled） | 准备阶段保持关闭 | HTTPS 部署和配置齐备后另行启用验收，不自动开放注册 |
-
-后台保存配置优先于环境变量；仅无后台记录时使用 `CANVAS_GOOGLE_CLIENT_ID`、`CANVAS_GOOGLE_CLIENT_SECRET`、`CANVAS_GOOGLE_REDIRECT_URL`。不要同时维护两套互相冲突的值。真实登录/注册准入/Cookie/state 验收仍未执行，迁移入口保持关闭。
-
-以下最小清单形成时仅复核源码、配置模板和既有部署记录，未连接服务器或控制台；随后获授权的 Google 品牌写入及客户端草稿见上方记录，覆盖表中较早的「尚未配置」状态。两阶段均未读取真实密钥、部署或付费测试，迁移入口继续关闭。Google、Stripe 和迁移分别配置，不共享登录 Cookie、webhook secret 或站间密钥。
-
-| 项目 | 已确认 | 需要用户或配置负责人完成 | 上线前待验收 |
-| --- | --- | --- | --- |
-| 新站基础入口 | 正式域名 `https://frameisle.xprismai.com`，服务器 SSH 别名 us1 已指定；先前只读记录为尚无应用部署，公开 TLS 覆盖域名 | 另行安排正式 Release、部署窗口、源站 TLS/反代及备份；不再提供域名或 SSH 信息 | 实际 HTTPS 应用可达、代理不缓存授权/通知、Host/协议正确；公开 CDN 证书不能代替源站接线验收 |
-| FrameIsle Google | 项目 frameisle；先前控制台显示 Auth Platform 尚未配置。源码回调固定为 `https://frameisle.xprismai.com/api/auth/google/callback` | 在既有 Google 控制台完成品牌/受众和 Web OAuth 客户端，登记上述精确回调；新站后台填写 clientId、clientSecret、redirectUrl、enabled。secret 仅安全注入；指定专用验收账号/管理员及注册准入政策 | 真实登录、取消/拒绝、state 过期及重放、首次注册与已有账号、Cookie/退出；后台脱敏状态与实际生效一致。已有后台配置优先于 env，不靠单查 env 判定已启用 |
-| 旧站 Google | 旧站公开 provider 已注册；回调 `https://ai-creator.xprismai.com/api/auth/callback/google`，与新站不同 | 海外版会话配合既有负责人核对应用范围和验收账号；保留原 AUTH_URL/AUTH_SECRET，不索取密码或 secret | 真实 Google 登录；登录回工作台后重开原迁移授权链接。合成 JWT 测试不替代真实 OAuth |
-| Stripe 双站共用 | 已决定同一业务共用账户；新站插件 1.1.0 与宿主隔离专项通过。新站 siteId=`frameisle`，旧站保留 `seedance-cheap` | 在新站后台配置该账户对应环境的 Secret Key、USD、公网地址；创建新站独立 webhook，其 signing secret 只安全写入新站。保留旧站端点 | 测试模式真实投递、本站重复事件唯一入账、他站事件忽略、错签名/金额/端点拒绝或不入账；测试与正式环境不能混用。本轮不发支付请求 |
-| Stripe 通知 URL | 新站路径 `/api/payments/notify/stripe/:configId`，不是旧站 `/api/stripe/webhook`；每次保存渠道配置都会产生新版本/ID | 从后台复制最终完整 URL，订阅 `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`checkout.session.expired`。首次可关闭渠道保存草稿取得 URL，创建端点后安全填入 signing secret；后续保存或启用后更新同一 Stripe 端点至最终 URL，再开放充值 | 最终 URL 与当前配置 ID 对齐，端点 signing secret 对齐；保留有历史订单的旧配置及必要通知端点，不通过覆盖旧站端点实现新站接入 |
-| 双站迁移身份与签名 | USD→USD、旧 10 points/USD→新 100 points/USD、UTC；转剩余额度，默认一次且管理员可再许可；核心隔离专项通过 | 推荐固定源 site=`ai-creator`、目标 site=`frameisle`、peer label=`FrameIsle`、首个 key ID=`migration-v1`，以上为待落地建议而非已配置值。双方负责人一次对齐，安全注入至少 32 字节独立随机 HMAC 密钥，不使用测试 old/new/test | 双端 site/key/peer 完全匹配、时钟误差满足 ±300 秒，真实登录后在隔离环境走合成余额迁移、关闭新发起后原单仍可恢复 |
-| 数据库及旧站同步 | 先前两站运行实例均未有 P5 表；旧站 SQL 有近期同步记录、队列无积压，但没有独立 worker 心跳证据 | 后续安排包含 P5 的版本/schema 升级和备份；Workbench 由海外版会话负责，保留原加密密钥、new-api 关联及 worker | 实际 schema、密钥持久化、关联账号可用性、同步 worker/重试可观测；不把空队列或单独 succeeded 当远端同步证明，不为核实触发真实转款 |
-| 开放与运维 | 迁移当前未开放；停新迁移须保留已有单恢复能力 | 指定恢复/人工对账负责人、旧站历史访问期限、上线窗口。每日赠送继续关闭 | 真实 OAuth、部署及签名接线通过后另行决定开放；明确人工对账流程，当前无自动定时对账调度 |
-
-**迁移配置对照（仅配置计划，不是已注入值）：**
-
-| 新站 | 旧站（海外版会话配合） |
-| --- | --- |
-| `CANVAS_BALANCE_MIGRATION_ENABLED=false` | `WB_MIGRATION_ENABLED=false` |
-| `CANVAS_BALANCE_MIGRATION_SITE=frameisle` | `WB_MIGRATION_SITE=ai-creator` |
-| `CANVAS_BALANCE_MIGRATION_SOURCE_SITE=ai-creator` | `WB_MIGRATION_PEERS` 中配置目标 `frameisle`，label 为 `FrameIsle`、keyIds 包含 `migration-v1` |
-| `CANVAS_BALANCE_MIGRATION_SOURCE_URL=https://ai-creator.xprismai.com`（根地址，不带路径） | 保持 `AUTH_URL=https://ai-creator.xprismai.com`，原 `AUTH_SECRET` 不变 |
-| `CANVAS_BALANCE_MIGRATION_KEY_ID=migration-v1`；`CANVAS_BALANCE_MIGRATION_KEYS` 安全注入该 ID 对应密钥 | `WB_MIGRATION_KEYS` 安全注入同一 ID 对应密钥；不在文档填写真实值 |
-
-推荐顺序：确认验收账号、配置负责人和发布版本 → 经另行授权准备独立 HTTPS 验收环境 → 先验真实 Google 登录 → 配置 Stripe 独立端点并核对最终 URL，验测试模式通知 → 双端迁移配置保持关闭，验 schema/签名/同步依赖 → 仅隔离环境临时开放合成余额闭环 → 正式配置差异、备份和运维交接验收 → 另行授权部署及开放。Stripe 充值验收与余额迁移测试各自记录，不要求通过真实充值制造迁移余额。
-
-仍需用户安排的最小信息只有：Google 客户端及安全配置负责人、专用验收账号/管理员、Stripe 后台配置负责人、双站签名配置负责人，以及上线/维护/对账安排。已知域名、服务器、Google 项目入口、USD 换算政策和共用 Stripe 选择不再重复确认。
-
-`.env.example` 与 Compose 已透传：CANVAS_BALANCE_MIGRATION_ENABLED（默认 false）、SITE（目标站 ID）、SOURCE_SITE、SOURCE_URL（HTTPS 根地址）、KEY_ID、KEYS（key_id→至少 32 字节独立随机密钥的 JSON）。使用同前缀 `CANVAS_BALANCE_MIGRATION_`；不复用用户 Key/new-api Key。切换 KEY_ID 前源站先接受新旧密钥；保留旧站点 ID，不能靠改配置将活动记录指向另一站。
-
-已完成的隔离网关故障、密钥轮换、任务退款竞争、多实例重启及浏览器迁移验收不再列为阻塞。仍有以下独立上线待办：
-
-- 真实 OAuth：分别验证两站真实提供方登录、回调域名与 HTTPS Cookie、拒绝/过期/取消授权及目标账号确认；测试 Auth.js 登录桥不替代此项。
-- 上线配置：独立随机服务密钥、站点 ID、源站 HTTPS 根地址、迁移 peer/key 授权和独立的 Google OAuth 回调配置、密钥分发与重叠轮换窗口；核对实际 CDN/Nginx 超时和重试策略、证书、网络准入及滚动更新。手动码迁移不配置自动回跳白名单，隔离短超时配置不直接用于生产。
-- 运维：明确同单恢复/人工对账负责人和处理周期、旧站维护期及历史访问期限；定时对账调度尚未实现。
-
-线上迁移入口继续保持关闭。测试通过不自动开启配置，不启用每日赠送，不做真实付费请求。
-
-## P5 收尾清单：只读核实、配置准备与上线验收
-
-本清单区分仓库代码结论与实际部署状态；未读取生产密钥或连接生产控制台，不能把「代码支持」记成「线上已配置」。此前隔离资金/网关/重启/轮换专项继续有效，不要求重复做付费测试。
-
-### A. 可继续只读核实，无需新增产品决策
-
-| 项目 | 已确认事实及证据 | 下一步只读核对 |
-| --- | --- | --- |
-| 新站 Google 配置来源 | `auth/google_settings.go` 优先使用后台 `google_oauth` 保存值，只有无记录时回退环境变量；后台关闭状态也优先 | 查看后台脱敏结果中的 enabled、clientId、redirectUrl、hasClientSecret，不输出 secret，不用仅检查 env 判断已启用 |
-| 新站回调与 Cookie | `handler/auth_oidc.go`：`/api/auth/google/start`、`/api/auth/google/callback`；独立 state Cookie 为 Secure/HttpOnly/SameSite=Lax、600 秒；`auth/oidc.go` 有一次性 state、PKCE、nonce 校验 | 核对实际 HTTPS 域名、OAuth 控制台登记路径、外层代理转发协议和禁缓存规则；运行时检查留到 C 类 |
-| 新站账号准入 | `auth/linuxdo.go` 的共用 OAuth 完成逻辑检查首次注册及协议同意；Google 身份由 issuer+subject 识别 | 区分已有 Google 账号与首次开户，不为验收临时开放全站注册；确认测试账号当前绑定状态 |
-| 迁移授权合同 | `app/balance_migration.go` 生成旧站 `/migrations/authorize`，包含目标账号、migration_id、state；用户手动复制一次性码回新站，无自动迁移回调 URL | 对照实际页面核对目标站标签与账号标识；OAuth 回调配置和迁移 peer 配置分开记录 |
-| 旧站 Google 与登录返回 | 海外版确认 `src/auth.ts` 使用 Google，要求已验证邮箱并支持邮箱/域名限制；回调为旧站 origin 下 `/api/auth/callback/google`。登录通常回 `/workbench`，迁移页未登录只提示登录后重开链接 | 核对 `AUTH_GOOGLE_ID/SECRET` 是否配置、账号允许范围和实际回调；按「先登录旧站，再重新打开原授权链接」验收，不假设自动返回 |
-| 旧站 Auth.js 配置 | Auth.js 支持 `AUTH_URL > NEXTAUTH_URL`、`AUTH_SECRET > NEXTAUTH_SECRET`，但迁移 Origin 检查和加密直接读取 `AUTH_URL/AUTH_SECRET` | 必须显式配置 `AUTH_*`；原 `AUTH_SECRET` 还保护 new-api 凭据和迁移票据，不随站间 HMAC key 轮换；HTTPS 会话 host-only，不共享国内站 Cookie |
-| 旧站关闭开关 | `WB_MIGRATION_ENABLED=false` 阻止签新码/首次 exchange；已 exchange 的同身份重放、reserve、status、commit/release 仍可恢复 | 保留 `WB_MIGRATION_SITE/PEERS/KEYS`、数据库、路由和 worker，不能把关闭入口理解为冻结一切写入；PEERS 为目标站到 keyIds/label 的映射 |
-| 源站 new-api 同步 | 海外版确认 `NEWAPI_BASE_URL/NEWAPI_ADMIN_TOKEN`、持久 `NewApiAccount` 与同步 worker 为依赖；有在途任务可 deferred | 检查账号关联、额度单位、队列启动及重试、时钟同步。无关联账号时同步可能返回空并被队列标 succeeded，必须同时核对关联与远端只读额度，不能仅看状态 |
-| 关闭入口后恢复 | 新站仅发起检查 enabled，已有授权/恢复仍校验站点和站间配置 | 保留原站点 ID、源站 URL、密钥与加密设置密钥；停新迁移不能删除恢复所需配置或更换目标站身份 |
-| 部署与持久化 | `.env.example`、`docker-compose.deploy.yml` 已透传迁移/Google/OIDC 配置；临时迁移票据加密保存 | 核对实际 Release/Compose、数据库 schema、Redis、数据目录与 `.settings-key` 多实例一致及备份可恢复性；只检查存在性/一致性，不展示内容 |
-| 网关及审计 | 隔离 Nginx 故障/轮换、原单恢复已有证据 | 对照实际网关的 Host/Forwarded-Proto、超时/重试/缓存、服务路由和日志脱敏；不得记录 OAuth code/state、迁移授权码、Cookie 或密钥 |
-
-缺少实际部署信息时，以上运行环境核对标为「待取得配置摘要」，不推断为配置错误。Google 与通用 OIDC 是独立入口，首期继续现有 Google 登录即可，不要求为了迁移再接一套 OIDC。
-
-### B. 需要用户提供或指定的配置
-
-| 需要提供的信息 | 推荐处理方式 |
-| --- | --- |
-| 独立验收环境和部署/网关配置负责人 | 正式域名及 us1 已知，不再索取；另行安排独立 HTTPS 验收环境，使用合成余额与 new-api 替身 |
-| 两站 Google OAuth 应用归属、客户端 ID、已登记回调、允许验收的账号 | 推荐验收环境独立客户端；已有配置可提供脱敏摘要。真实登录由用户在浏览器完成，不提供 Google 密码 |
-| 两站业务验收账号及一个管理员账号的安排 | 使用无真实余额的专用账号；管理员操作与用户操作分开，确认首次开户政策，避免误把旧邮箱等同于新站账号 |
-| 正式 source/destination site ID、源站 HTTPS 根地址、peer 显示名 | 固定且不相同；旧 10 points/USD→新 100 points/USD、USD→USD、UTC 已冻结，无需再次确认模型映射或兑换政策 |
-| OAuth secret、站间独立随机 key、Auth.js secret 等由谁配置、存放在哪里 | 只需要负责人和安全注入位置；密钥通过后台/部署秘密管理注入，不粘贴到会话、文档或 Git。站间 key 不复用 OAuth/new-api/API Key |
-| 恢复/人工对账负责人、处理周期、维护及历史访问期限、拟上线窗口 | 推荐在开放前明确，保留关新入口但可恢复原单的流程；此次不执行开放 |
-
-源站 new-api 管理访问与同步队列由海外版会话核对既有配置，不新增新站与 new-api 用户打通。已完成的金额规则、默认一次/管理员重开一次规则不再列为用户待确认项。
-
-Workbench 只读依据：`src/auth.ts`、`src/lib/session.ts`、`src/app/api/migrations/authorize/route.ts`、`src/lib/crypto.ts`、`src/lib/balance-migration/{service,http,protocol}.ts`、`src/lib/newapi-account.ts`、`src/lib/balance-sync.ts` 及 `instrumentation.ts`；Auth.js Cookie/配置优先级同时核对已安装依赖。未读取其 `.env` 或真实密钥，未连接线上，运行环境仍须按上述清单核实。双方站间签名时钟窗口为源站校验的 ±300 秒，上线需校时。
-
-### C. 上线前必须验收，不能由只读检查替代
-
-| 验收 | 通过标准 | 边界 |
-| --- | --- | --- |
-| 两站真实 Google 登录 | 真实提供方登录后落到预期账号；已有账号不重复开户；首次账号遵循注册政策和协议；拒绝、过期、重放或错误 state 不产生错误登录态 | 无生成/充值；不使用此前测试 Cookie 桥来替代 |
-| 实际域名与浏览器安全 | HTTPS、Cookie Secure/HttpOnly/SameSite、state 清除、返回路径与跨账号切换正确，代理不缓存授权页/回调且不泄露凭据 | 用户自行完成 Google 认证；浏览器证据只保留非敏感结果 |
-| 真实登录后的迁移链路 | 两站登录→核对目标账号→手动码→同单入账/恢复；默认一次、管理员原因与再次许可、第三次拒绝；金额/收入/源站 hold 对账一致 | 仅在隔离验收环境临时开放迁移，合成余额和 new-api 替身，正式环境入口始终关闭 |
-| 实际部署接线与可恢复性 | 实际版本/schema/密钥分发一致；TLS/Origin/路由/超时策略正确；关闭新发起后已有单可恢复；备份恢复和轮换方案可执行；源站原 AUTH_SECRET 不变 | 资金故障逻辑已有专项证据，重点验部署差异；不对真实用户注入故障或转移余额 |
-| 源站同步依赖 | 验收账号的 NewApiAccount 对应正确、new-api 管理权限/额度单位可只读核对、BalanceSyncJob worker 开启且可观察失败重试；不以 succeeded 独立证明远端额度 | 真实远端仅做只读核实，写入同步继续在替身环境验证；不产生真实转款、生成或充值 |
-| 运维接管 | 恢复负责人可按 migration_id 查两站状态和唯一账单，区分已入账但源站同步待完成；有失败升级、人工对账和回退流程 | 当前无自动定时对账，不能按已有自动恢复调度交接 |
-
-推荐顺序：先完成 A 类仓库与脱敏部署核对 → 用户安排 B 类客户端/账号及配置负责人（正式域名已知）→ 在独立 HTTPS 验收环境配置真实 Google → 先验两站登录，再验合成余额迁移闭环 → 核对正式部署差异、恢复/回退与运维清单 → 另行安排开放审批。本轮只整理清单，不配置、不开服务、不执行 OAuth 登录、不迁移真实余额。
-
-### 现有部署只读核实与最小配置表
-
-本轮在不重启服务的前提下检查已有进程、镜像元数据、公开状态和数据库的非敏感投影。不读取 `.env`、全量进程环境、OAuth secret 列或 `.settings-key` 内容，不解密任何凭据；没有执行生成、充值、迁移或真实 Google 登录。下列结果是核实时点证据，不替代上线前再核对。
-
-**新站现有本机实例已确认：**
-
-- 宿主机前端监听 `127.0.0.1:3000`，后端监听 `127.0.0.1:8080`；不是当前 Docker 容器部署。现有进程实际打开 `.local/project-workbench-debug/open_ai_canvas.db`，因此只读数据库结果可归属到该实例。
-- 运行程序为 `.local/canvas-backend-en`；Go 构建元数据 revision 为 `7f618590733c5301d2ff7f3fd9de8d84bbf12156`，`vcs.modified=true`。这只是构建基线，不能当作完整可复现 Release，也不是本轮 P5 已提交版本。
-- 公开 `/api/auth/settings` 返回 `googleEnabled=false`、`oidcEnabled=false`、`registrationEnabled=true`、`firstUser=false`；只读查询 `google_oauth` 的 enabled/clientId/redirectUrl 投影无记录，不能据此推断环境变量是否已填 secret。
-- SQLite 的 `schema_migrations` 最大版本为 110，未发现余额迁移表；另一迁移台账 `yingce_schema_migrations` 最大版本为 4，不混用为业务 schema 版本。该实例尚不具备 P5 Schema 115 的迁移数据结构，不应将源码的 P5 完成情况表述为运行实例已上线。
-- `.settings-key` 文件存在，仅检查存在性；未读取内容，也未验证备份恢复或多实例一致性。
-
-用户已指定正式域名 `frameisle.xprismai.com` 和 SSH 别名 `us1`，本机实例不等于正式海外站。本轮通过既有 SSH 只读连接 us1：未安装 Docker，未找到 nginx，未监听 80/443；未安装、启动或部署任何服务。正式 Release 尚未确定。
-
-从 us1 查询，两站域名均解析到 Cloudflare 公网地址；用户已说明 FrameIsle DNS 源站指向 us1，但公网解析不能独立证明代理背后的 origin 记录。两站公开 TLS 均验证通过，SAN 覆盖 `*.xprismai.com` 与根域；这证明域名覆盖，不证明源站证书已安装。us1 标准 `/etc/letsencrypt/live` 和 `/etc/nginx` 目录不存在，未扫描私钥或读取证书私钥；非标准证书存放位置仍未核实。匿名 HTTP 探测两站均返回 Cloudflare 403，不能将其当作应用健康结果。
-
-用户提供的 Google 控制台 `https://console.cloud.google.com/auth/branding?project=frameisle` 已在现有浏览器只读查看：项目为 frameisle，页面显示 Google Auth Platform 尚未配置。未点击 Get started、创建客户端或保存设置。以后新站 Google 回调应为 `https://frameisle.xprismai.com/api/auth/google/callback`；它与旧站 `/api/auth/callback/google` 路径不同，不能复制错用。
-
-**Workbench 海外版实际部署已确认（由海外版会话只读核对）：**
-
-- 实际 `AUTH_URL=https://ai-creator.xprismai.com`；公开 `/api/auth/providers` 注册唯一 Google provider，返回回调 `https://ai-creator.xprismai.com/api/auth/callback/google`。不必再次向用户索取源站域名或推导回调；公开 provider 可用不等于 Google 控制台配置及真实登录已验收。
-- 运行镜像 revision 为 `6d4745214e726244d32e2e387e32510db9dac8b2`，镜像 digest 为 `sha256:f3798b3443dc238348ed30c3bc7df4e3894ec99abcef0162aaeb5e820f7c0cbc`；早于迁移实现，不能把本地已验收功能当作已发布。海外站有独立 `postgres:17-alpine` 容器，与国内站分开；这是容器镜像证据，不是 SQL 查询到的数据库版本。
-- 非敏感环境字段 `WB_MIGRATION_ENABLED/SITE/PEERS` 未设置，`NEWAPI_USER_GROUP=outsea`，`DISABLE_BALANCE_SYNC_WORKER` 未设置。当前线上基线尚无迁移功能，不表述为「P5 已部署且仅被开关关闭」。worker 无禁用配置只表明源码默认应启动，不证明运行实效。
-- 初次应用 Prisma 摘要失败后，海外版会话改用既有数据库容器本地 psql，只执行 SELECT，不读取连接密码或 secret 列，已补齐以下聚合证据（上海时间 2026-11-29 11:39）：PostgreSQL 17.11、public schema、数据库时区 UTC；`totalQuota/usedQuota/bonusQuota` 均 bigint。User/NewApiAccount/BalanceSyncJob/Prisma 迁移台账存在，PaidMigration/PaidMigrationBinding/PaidMigrationNonce 均不存在，确认 P5 数据库结构尚未上线。最近完成迁移为 `20261127030000_model_history`，不是余额迁移。
-- 用户共 13 个，6 个有关联、7 个无关联（其中正常启用 5、禁用 2）；6 条关联的上游 ID 均为正数、均有 quotaSyncedAt、非空 lastError 为 0。只读聚合未选择用户 ID、邮箱、token 或余额，无关联可能只是尚未使用，不能直接判错。最近同步记录为上海时间 2026-11-29 08:05:01。
-- BalanceSyncJob 总数、重试数、到期数均为 0；容器与 next-server 进程在运行、重启数为 0，且 worker 未配置禁用。线上对应源码应立即 tick 后每 30 秒 sweep，但没有独立 heartbeat，近期同步也可能来自其他请求。结论限于「有近期同步记录且无积压」，不标为「已独立实测定时 worker 活跃」；不为验证插入任务或发起真实额度同步。上游账号此刻可用性亦未访问 new-api 验证。
-
-**最小配置表（实际值优先；未确认项不补猜测默认值）：**
-
-| 项目 | 已确认 | 仍需提供的信息或后续动作 |
-| --- | --- | --- |
-| 旧站 origin 与 Google 回调 | `https://ai-creator.xprismai.com`；回调 `/api/auth/callback/google`，公开 provider 已注册 | 不需重新提供域名；由既有配置负责人核对 Google 控制台应用范围及登记值，随后真实登录验收 |
-| 新站验收/正式入口 | `frameisle.xprismai.com`、SSH us1；公开 TLS 域名覆盖有效，但服务器无 Docker/nginx/80/443 | 域名/服务器不再待用户提供；未来安排安装部署与源站 TLS 配置，本轮暂不部署 |
-| 两站发布与数据库 | 新站本机 Schema 110 无 P5 表；旧站 PostgreSQL 17.11、镜像早于 P5，SQL 确认迁移表不存在 | 后续另行安排包含 P5 的版本及 schema 升级，本轮不更新 |
-| 站间身份与密钥标识 | 旧站 SITE/PEERS 未设置；金额 USD→USD、10→100、UTC 已冻结 | 可按已知域名准备稳定 site ID/peer label/key ID 草案，不使用测试 old/new/test；密钥仅由负责人安全注入 |
-| Google 验收账号 | Google 项目 frameisle 的控制台入口已知，Auth Platform 尚未配置；旧站 provider 可见 | 后续配置品牌/受众/Web 客户端及新站精确回调；专用验收账号与管理员稍后确定，不再索取控制台地址或密码 |
-| 源站同步依赖 | 13 用户/6 关联，关联均有同步时间，无非空 lastError；队列 0、group=outsea | 定时 worker 无独立 heartbeat，当前只读证据不能独立证明 tick；上游关联可用性待安全只读核实，不触发真实同步 |
-| 开放与维护 | 当前未开放迁移；所有隔离专项已结束；本轮无配置写入 | 用户指定恢复/人工对账负责人、历史访问期限和拟上线窗口；真实 OAuth 与部署验收未完成前不开放 |
-
-新站域名、服务器、Google 控制台入口已补齐，不再重复询问。专用 Google 验收账号/管理员安排，以及恢复负责人和维护期限按用户要求后置；不索取数据库密码、OAuth secret 或 API Token。
-
-### Stripe 同业务双站共用（已实现，未配置、未支付）
-
-已确认 FrameIsle 是 ai-creator 的替代平台，按同一业务沿用 Stripe 商户账户推进，两站可以同时运行。共用收款账户不合并用户、钱包、订单和账单；本轮不调整 Stripe 后台或线上配置。
-
-旧站固定 `metadata.site=seedance-cheap`，保留旧订单归属及 `/api/stripe/webhook`。新站 Stripe 1.1.0 增加必填 siteId，采用 `frameisle`；创建、查单、关单与本站回调检查站点及订单，创建幂等键按站点隔离。有效签名的明确他站事件返回 200 且不产生通知或资金写入，缺失归属不自动认领。独立 webhook URL 不会天然按业务网站隔离事件，参见 [Stripe Webhooks](https://docs.stripe.com/webhooks)。
-
-配置时使用后台生成的新站 `/api/payments/notify/stripe/:configId` 完整地址，为其设置独立 signing secret；保留旧站端点与 site。已有订单固定原配置版本；宿主与插件一起升级。剩余待办为实际 Stripe 配置和测试模式端到端验收，见 [Stripe 支付插件](/docs/backend/stripe-payment)。本轮仅合成数据专项，不读取真实密钥、不发真实支付请求；迁移入口和每日赠送保持关闭。
+核对两端身份、回调域名、时钟和密钥轮换策略。使用隔离测试数据验证重复提交、失败恢复和对账，明确回退责任人。运营记录与环境参数单独保存。

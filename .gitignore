@@ -29,7 +29,9 @@ docs/content/docs/backend/*
 !docs/content/docs/backend/http-api.mdx
 !docs/content/docs/backend/wechat-login.mdx
 !docs/content/docs/backend/stripe-payment.mdx
-!docs/content/docs/backend/frameisle-release-1-8-7-2-1.mdx
+/ops-private/
+/docs/ops/
+/frameisle_api_key*.txt
 !docs/content/docs/backend/external-api-migration-phase-one.mdx
 !docs/content/docs/backend/external-api-p0-baseline.mdx
 !docs/content/docs/backend/balance-migration.mdx

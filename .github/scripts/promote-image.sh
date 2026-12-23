@@ -17,14 +17,14 @@ tags=(--tag "$IMAGE:sha-$GITHUB_SHA" --tag "$IMAGE:sha-${GITHUB_SHA:0:7}")
 if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
   [[ "${VERSION_TAG:?}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?([.-][0-9A-Za-z.-]+)?$ ]] || { echo "Invalid version image tag" >&2; exit 1; }
   tags+=(--tag "$IMAGE:$VERSION_TAG")
-elif [[ "$GITHUB_REF" == refs/heads/dev ]]; then
-  current_sha=$(gh api "repos/${GITHUB_REPOSITORY:?}/git/ref/heads/dev" --jq '.object.sha')
-  [[ "$current_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid dev branch SHA" >&2; exit 1; }
-  if [[ "$current_sha" == "$GITHUB_SHA" ]]; then
+  if [[ "$VERSION_TAG" =~ ^[0-9]+(\.[0-9]+){2,4}$ ]]; then
+    current_sha=$(gh api "repos/${GITHUB_REPOSITORY:?}/git/ref/heads/main" --jq '.object.sha')
+    [[ "$current_sha" == "$GITHUB_SHA" ]] || { echo 'main moved during release' >&2; exit 1; }
     tags+=(--tag "$IMAGE:latest")
-  else
-    echo 'A newer dev commit exists; leaving latest unchanged.'
   fi
+else
+  echo 'Only version tags may publish images' >&2
+  exit 1
 fi
 
 docker buildx imagetools create "${tags[@]}" "${sources[@]}"

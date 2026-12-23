@@ -6,6 +6,10 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 # 待测试
 
+## FrameIsle 发布流程
+
+- [ ] 下次正式发版时核对 main 同提交标签、三个版本镜像、两架构更新器与 SHA256SUMS，并在隔离环境验证升级。
+
 ## 后台用户积分来源明细
 
 - 用户详情核对 Gift / Rewards 可用、冻结、累计消耗和已过期；历史全赠送与混合扣款应显示真实消耗。失败退回不得计为消费。核对分页总数、横向滚动和切换用户时的数据隔离。
@@ -152,7 +156,7 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 ## 每日受限赠送与游客目录
 
-- 已实现管理员启停、UTC 按日幂等领取、关闭保留已发额度及游客独立公开目录；见[运营核对](../backend/frameisle-operations-readiness)。
+- [ ] 验证 UTC 按日幂等领取、关闭保留已发额度及游客独立公开目录。
 - [ ] 部署后检查管理员开关保存、普通用户无修改权限，以及带过期 Cookie 的游客模型广场；本地专项不等于线上验收。
 - 已补齐 Google 首次注册邀请绑定，复用现有推广资格及返利规则；已有账号登录不重绑。
 - [ ] 部署后验收真实 Google 邀请链接登录与绑定；本地模拟验证不代表已完成真实充值返利验收。
@@ -185,50 +189,11 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 ## FrameIsle 模型广场与文档
 
-新增 `/models` 和中英文 `/docs`，积分策略显示具体模型名、排序主标题使用 modelKey；本轮尚未发布新前端。需验收匿名及登录后目录、分类内推荐优先、账号切换价格、文档语言与 MCP 安装指令复制。us1 已修复 realtime 外层 Upgrade 转发，源站 HTTPS 握手 101 通过；外部浏览器与实际问题视频尾帧提取仍待验证，不以 WebSocket 成功替代抽帧成功。详见[实施与验收边界](../backend/frameisle-discovery-and-realtime)。迁移、每日赠送保持关闭。
+- [ ] 核对匿名与登录目录、账号切换价格、文档语言与 MCP 安装配置复制。
 
 ## FrameIsle 公开政策与登录修复
 
-v1.8.7.2.4 已升级 us1，匿名政策、首页链接、英文品牌、Google 默认入口及小文字 Password 切换通过真实浏览器验收；现有管理员密码登录成功。注册总开关开启、密码注册关闭已保存回读；Google Branding 已补齐，Audience 为 In production。Google 邮箱验证和密码设置已通过隔离数据库专项；真实旧账号重新登录后的 Verified 修复、无协议后置报错，以及用户自行设置初始密码仍待反馈，不把页面检查当作 OAuth 闭环通过。迁移和每日赠送不启用。详见[发布验收](../backend/frameisle-release-1-8-7-2-4)。下方早期部署记录为历史证据，当前状态以最新发布验收为准。
-
-## FrameIsle 自有版本整合
-
-最新真实登录补验：用户完成 Google 登录后，管理 API 已只读确认内部账号为正常普通用户、邮箱已有验证时间且最近登录更新；初始密码仍由用户自行验收。见上方 v1.8.7.2.4 发布记录的补充证据。
-
-- 已发布版本 `v1.8.7.2.1`，提交 `563879ea`，并在 us1 受限部署；详见[发布与部署验收](../backend/frameisle-release-1-8-7-2-1)。main 跟随官方，dev 负责自有开发、部署与发布；官方 `732b7c37` 已在此前明确授权的整合中纳入，本轮发布没有再次合并 main，以后同步须明确授权。
-- 官方与本地迁移编号冲突已分离：官方 110/111 不变，本地灵感/API/来源账务/余额迁移为 112/113/114/115。历史隔离验收记录中的旧编号不代表正式发布编号；已有旧编号的本地测试数据库不得直接当作正式升级数据源。
-- 混合资金订单按 grant、已预留的能力池、普通余额结算；退款回原池，过期 grant 不进入可用余额，后置补差仍仅用普通余额。新增隔离专项验证，不创建每日赠送策略。
-- 正式发布镜像/更新器双架构、us1 schema、管理员初始化、关闭配置、服务重启和独立数据库备份恢复已通过；真实 Google OAuth、正式 Stripe webhook、模型/素材和双站迁移接线仍待验收。公网维持 503，Google 与迁移入口保持关闭，不启用每日赠送、不做付费测试。
-- 本地完整验收已通过：在干净提交 `29898d50` 上使用 Node 22.19.0、Bun 1.3.9 执行 `bun scripts/verify-before-push.mjs --base main --jobs 1`，结果为「共 13 项，失败 0 项，用时 486.3s（并行 1）」。前端 3775 项通过、0 失败；独立 Chrome 预演台 E2E 75 项通过、0 失败；四个 app 分片、其他后端包、Pi runtime、类型/lint/格式检查全部通过，部分未变化的后端测试复用缓存。模型模板 38 项互斥分组完整覆盖。
-- 此前不同 UI 子进程的总时限阻塞已在降低本机负载后解除，本次复验未再修改代码或放宽预算。通过后仅补充验收文档并整合本地 dev，原 dev `f0c4713f` 保留在 `codex/dev-before-official-732b7c37`；main 保持官方 `732b7c37`。本地验收通过不代表已发布或完成生产验收，未推送、创建 tag 或部署。
-- 上轮未覆盖 Docker 支付插件双架构产物、golangci-lint 和依赖 PostgreSQL/Redis 的路径；当时的“5 个”来自脚本固定文案，不是实际跳过统计。现改为读取 `go test -json` 的真实终态事件，分别列出父测试与子测试，按包和用例名列明 skip，并将摘要保存为各日志旁的 `.results.json`。
-
-### 隔离补验记录
-
-- 完整回归在干净 dev 提交 `ddf9b072` 上完成：`bun scripts/verify-before-push.mjs --base main --jobs 1`，显式使用 Go 1.25.5、Node 22.19.0、Bun 1.3.9、`GOFLAGS='-p=2 -count=1'` 及隔离 PG/Redis。总结为「共 15 项，失败 0 项，用时 1753.2s（并行 1）」；前端 3775 pass / 0 fail，Chrome E2E 75 pass / 0 fail。后端 6262 个通过终态事件（包含父测试/子测试，不等同于独立顶层测试数）、0 fail、12 skip，未复用 Go 测试结果缓存。完整日志 `.local/cache/verify-isolated-acceptance.log`；后续只补充报告范围措辞和验收文档，报告模块专项再次通过，不改变业务实现。
-- 代码基准 `ddf9b072`（dev），没有再次同步官方 main。静态检查采用 Go 1.25.5 + golangci-lint 2.5.0，与 CI 的 Go 1.25 / lint 2.5.0 口径一致；Agent 域检查结果 `0 issues`。本机默认 Go 1.26 会使该旧版分析器 panic，因此必须显式选择 Go 1.25，不能将工具崩溃算作代码检查通过。
-- 实际构建 `backend/Dockerfile` 的 `payment-package-smoke` target，分别完成 `linux/amd64`、`linux/arm64`。六种支付插件都执行归档内容/ELF 架构检查和进程启动 `invalid_request` smoke；再以 `--network none` 运行各架构 smoke，均通过，Stripe manifest 为 `1.1.0`。这证明支付插件两架构产物，不代表 web/backend/yingce-agent 整套 Release 镜像或 Host Updater 已发布。
-- 本地 smoke 镜像 ID：amd64 `sha256:f52ef584a7f657af04f36f4756372fb445f8f4497762e46b1580c4cafc5f09ef`；arm64 `sha256:d0636b303a1519d73297698aef1efcc28e84ad43bf5570cb5960e6a1842a0cd8`。日志为 `.local/cache/payment-smoke-{amd64,arm64}.log` 与对应 `-offline.log`，均为本地忽略缓存。
-- PostgreSQL 17.11 使用专属测试容器，新站数据库与源站 public schema 分离；Redis 7.4.7 从 CI 固定源码提交构建，仅本机监听，无真实账号/密钥/余额。正式 Compose 使用的 PG 17 主版本得到本轮覆盖，CI 的 PG 16 仍以 CI 实跑为准。
-- 实际通过的环境专项包括 `TestExternalAPIFoundationPostgres`、`TestPostgresAssetIDMigration`、云端 Agent 检查点及 admission/画布删除跨连接的 postgres 子测试，以及 `TestRuntimeCoordinatorRedisLeasePreservesLongestTTL`、`TestCanvasRealtimeAcrossRedisInstances`。因此覆盖包含本次官方整合后的 Agent 生命周期路径和自有外部 API 基础迁移，不是只验证数据库端口可连接。
-- macOS 自动跳过的 `TestRPCProviderClassifiesExecutableStartFailures` 已交叉编译并在无网络 Linux arm64 容器中补验，缺失文件/加载器、权限、Mach-O/PE/未知二进制 6 个子场景通过；日志 `.local/cache/payment-linux-errno.log`。它与双架构插件归档/启动 smoke 分别记录。
-- 双站三个入口分别启动独立 Go 测试进程，避免各自测试 CA 全局状态相互影响：`TestBalanceMigrationTwoSiteHTTP`（3 场景，包 74.112 秒）、`TestBalanceMigrationMultiProcessRecovery`（3 场景，33.460 秒）、`TestBalanceMigrationGatewayAndRotation`（6 场景，19.574 秒）均通过。网关使用真实 Nginx，实际产生 5 次 502、2 次 504；仅 new-api/上游结果使用替身。日志为 `.local/cache/TestBalanceMigration<入口后缀>-acceptance.jsonl`。整套测试中的 opt-in skip 不应掩盖这三项独立补验结果。
-- 未使用获授权的内部普通账号修改真实余额；该授权仅在未来受控迁移验收需要时使用，不代表本轮完成生产迁移。每日赠送、线上登录/迁移入口均未启用。
-- 已停止源站测试 harness、删除专属 PostgreSQL 容器及匿名卷（包括两站测试数据库），关闭专属 Redis；未触碰其他容器。保留本地忽略缓存日志及支付 smoke 镜像用于追溯。本节为发布前隔离补验；后续正式发布、TLS 安装和 us1 初始化结果见本页顶部发布记录。
-
-主回归实际记录 12 个 skip：三个 P5 顶层入口和一个 Linux 支付错误分类入口已在上述独立运行中通过；`TestBalanceMigrationProcessHost` 是被父测试启动后注入故障/终止的子进程服务入口，普通回归中跳过是设计行为，不能伪造为单独通过。剩余 7 个未覆盖项如下，**没有 PostgreSQL/Redis 缺失导致的 skip**：
-
-| 测试 | 跳过原因与处理 |
-| --- | --- |
-| `TestDDCatLiveImageRoundTrip` | 明确付费 live 测试；本轮不启用，不读取渠道密钥 |
-| `TestEcommerceKnowledgeLiveSync` | 显式启用的外部知识库实时同步；本轮未运行 |
-| `TestPersonalCharacterRetainsOfficialResourcesAfterUnpublish` | 源码明确暂缓官方角色另存/下架后的共享资源能力；维持暂缓，不当作已验收 |
-| `TestCopyOfficialCharacterPreservesDataAndRejectsStaleVersion` | 源码明确暂缓官方角色卡另存、接口未开放；启用能力前补验 |
-| `TestGeneratedAssetBrowserIdentity` | 未提供跨端生成资源浏览器 runner；预演台 Chrome E2E 不替代此路径 |
-| `TestHydrateProviderMediaRejectsImageOnlyWithPreferredObjectURL` | 前半段守卫断言已执行，后半段公网对象 URL 因夹具未配置存储凭据跳过；不将整个用例计为通过 |
-| `TestProbeSpecMismatch` | 未提供诊断用 `PROBE_DB`；不连接真实业务库来填补覆盖 |
-
-这些记录区分验证范围，不是将所有 skip 一概判定为部署阻塞。关闭相关功能的独立部署仍需通过 Release、TLS、管理员初始化等前置项；开放暂缓功能、真实渠道或跨端资源能力时必须另行验收。
+- [ ] 核对匿名政策页面、注册开关和第三方登录入口。
 
 ## P5 双站余额迁移：新站侧
 
@@ -243,19 +208,7 @@ v1.8.7.2.4 已升级 us1，匿名政策、首页链接、英文品牌、Google �
 - 新站仓储 `go test ./internal/repository -run '^TestBalanceMigration' -count=1 -v -timeout=120s` 通过（9.897 秒）；首轮缺少 DSN 的 PostgreSQL 用例跳过后，复用海外版新建的仅本机临时 PostgreSQL，在独立随机 schema 单独运行 `TestBalanceMigrationPostgresConcurrentCredit` 通过（包 55.727 秒），12 路同单恢复仅一笔入账；schema 自动清理，不涉及生产数据。这不是双服务/Redis 多进程验收。双站临时数据/替身同步、故障注入及对账断言见[联调方案](../backend/balance-migration#共用向量与无付费联调方案)。
 
 - Schema 115 新增迁移及授权/身份绑定表，原 CreditAccount/收入流水入账；用户主动发起、授权码交换、恢复/取消与管理员再次授权已接入真实钱包/用户详情。新发起默认关闭，恢复允许继续；不改 Workbench、不启用每日赠送、不做付费测试。
-- 专项使用临时 SQLite、合成源站 TLS 和模拟签名凭证，覆盖 quota 最小精度/溢出、并发重复入账、流水失败回滚、取消竞争、版本授权、源身份唯一、未知 commit 后恢复、篡改响应、state、HTTP 权限及 Schema 升级不改旧钱包。不是旧站真实实现或生产演练。
-- 海外版会话已提交源站 `18a3564`，报告 6 项隔离 PostgreSQL 专项、补充边界、原有 144 项单元测试、类型和 SQL 验证通过；入口仍关闭。双方协议算法和字段已交叉核对，源站提交/数据库证据与真实双站验收分开记录，见迁移专题。
-- 本地专项 `go test -p 1 ./internal/balancemigration ./internal/repository ./internal/database ./internal/app ./internal/handler -run '^TestBalanceMigration' -count=1 -timeout=240s` 全部通过；前端 `bun test test/balance-migrations.test.ts` 两项通过，包含真实钱包/管理员组件的模拟交互。`bun run typecheck`、`bun run lint`、OpenAPI/Compose YAML 解析及 diff 检查通过。未运行全量测试或推送。
-- [x] 隔离 PostgreSQL/Redis 下双 OS 进程竞争发起、reserve/commit/release 持久边界 SIGKILL、重启后双实例 6 路恢复通过；测试 386.81 秒（含浏览器等待），包 395.537 秒。成功各一笔收入，取消零入账。源站持久替身与重启装置提交 `6c23c43`。
-- [x] 真实 Chrome 新站登录、钱包迁移、旧站 Next 确认取码、原单同步恢复、管理员填写原因开放一次、第二次迁移及第三次禁用通过。合计 200000200 微积分、两条收入、一条再次授权审计；截图已核对。仅测试反代修复 302/Set-Cookie 与 WebSocket，不修改生产鉴权。
-- [x] 隔离真实 Nginx 六场景通过（10.63 秒/包 12.435 秒）：连接失败、reserve/release 读取超时、commit 丢回复、退款留旧和密钥轮换，实际网关 502 五次、504 两次。成功各一条收入，取消零入账；提前切新与退旧后使用旧 key 均拒绝，切回有效 key 恢复原单。
-- [x] Workbench 真实 `refreshTasks → refundQuota` 五种事务竞争、每组六路重复退款通过，源站专项 `3f5bb5c`、记录 `c013019`。新站端到端冻结 500001 quota 后退款 100000，目标仍只入账 100000200 微积分，退款与赠送留旧，上游为 100900。该路径消费任务失败轮询结果，不是支付退款/webhook；未调用真实生成渠道。
 - [ ] 真实 OAuth 提供方登录单独验收：两站回调、Cookie、拒绝/过期/取消及目标账号确认，测试登录桥不替代。
-- [ ] 上线配置单独核对：独立密钥/白名单、生产 CDN/网关/证书、实际滚动更新与轮换窗口、恢复负责人/周期、历史访问期限；定时对账调度尚未实现。隔离短超时与轮换不代表已部署生产。线上迁移和每日赠送保持关闭，未做付费测试。
-- 收尾执行以[上线前最小清单](../backend/balance-migration#上线前最小清单)及[部署验收](../backend/frameisle-release-1-8-7-2-1)为准：域名、服务器和 Google 项目入口已知，不再索取。用户已处理 Google 客户端及密钥，并授权指定内部普通账号用于必要的余额/迁移验收；该账号不是管理员，不扩大到其他用户。新站独立首管理员已另行获授权初始化；仍需安全配置注入、Stripe/站间接线和运维对账安排。真实 OAuth/服务端通知/双站部署接线尚未验收，迁移保持关闭。
-- 历史部署只读核对见[最小配置表](../backend/balance-migration#现有部署只读核实与最小配置表)：当时新站本机为旧构建、Schema 110，不作为本轮干净测试库或正式升级源；正式域名 frameisle.xprismai.com、SSH us1 已由用户指定，服务器尚无 Docker/nginx/80/443。Google 品牌与客户端准备随后已推进，不再沿用早期“Auth Platform 未配置”的状态。旧站 SQL 已补齐 PostgreSQL 17.11/UTC、P5 表不存在、13 用户中 6 个关联 new-api/7 个未关联、6 条均有同步时间且无非空 lastError、队列 0。无独立 heartbeat，不能证明定时 worker 当前活跃；不得以空队列替代实效验收。
-- [x] 按同一业务双站共用 Stripe 实现新站 siteId 归属、站点创建幂等键、已验签他站通知无副作用忽略，以及独立配置版本 webhook；旧站 site=seedance-cheap 保留，新站使用 frameisle，两个钱包不合并。专项使用合成签名与隔离数据库，不读取真实密钥或支付。
-- [ ] 在获准配置后设置新站独立 Stripe webhook 和对应 signing secret，保留旧站端点；验收测试模式真实投递和两站同时收款隔离。新站已受限部署，本轮未操作 Stripe 后台。
 
 ## 海外外部 API：P4.2 模型、素材和充值 MCP
 
@@ -376,20 +329,7 @@ v1.8.7.2.4 已升级 us1，匿名政策、首页链接、英文品牌、Google �
 - [x] 固定回调本地专项：新密钥结算历史配置订单、最新渠道币种不覆盖旧单、12 路新旧地址/双密钥重放唯一入账、过渡到期及撤销后旧路由拒绝、无签名与他站零写入、权限/CAS/审计回滚；渠道保存新版本保持固定 URL 和关闭状态。复用 SQLite、真实 Gin 与打包 RPC，不连接 Stripe。
 - [x] Stripe 1.2.0 六平台插件重建；支付相关 app/handler/repository/database/payment-plugins 回归通过，自有迁移分账与重复迁移验证通过。前端 typecheck/lint 通过，支付 API 专项与真实组件的导入、轮换清空输入、撤销和失败重试 happy-dom 验证通过。
 - [x] PostgreSQL 两个独立 OS 进程：并发初始化/轮换各一个成功者；48 次同单投递得到 25 条通知、唯一收入；到期、撤销及双进程重启通过。Docker amd64/arm64 实际插件 RPC 各 10 项通过（断网、只读容器）。真实 Chrome 后台复制/导入/轮换/撤销/错误拒绝/版本保存/刷新及明暗主题通过，修复 UTC 标注与带偏移响应不一致，详见 [强化验收](../backend/stripe-payment#固定回调本地强化验收)。
-- [x] v1.8.7.2.2 已发布且 dev/tag CI 成功，正式产物核对后由 Host Updater 升级 us1，schema 115/5、服务健康。固定回调初始化修订 1，Nginx 精确放行 POST，Stripe 新端点 URL 已更新且保持停用；无签名 POST 400、GET 405、首页 503，账务与余额摘要不变。详见 [正式接线](../backend/frameisle-release-1-8-7-2-2)。
-- [ ] 真实 Stripe 服务端签名投递和付款仍未验收；登录/迁移/充值继续关闭。本轮按用户要求不再扩展双进程、双架构专项或故障回滚演练。
-- [x] v1.8.7.2.2 本地发布准备：版本/CHANGELOG、完整推送前检查 13 项零失败、两架构更新器候选构建与校验、整套镜像及回调切换方案完成；修复搬库清单缺少 `payment_webhooks` 和测试 schema 并发重名。未推送发布部署，实际跳过与待发布产物见 [发布准备](../backend/frameisle-release-1-8-7-2-2)。
-
-- [x] us1 当前 Stripe 配置版本 2 已按完整回调路径仅放行 POST；无签名空 JSON 返回 400 `invalid`，GET 返回 405，旧版本和普通页面仍 503。请求前后订单/通知/积分流水均 0，钱包指纹一致。新端点禁用、旧端点使用中；登录/迁移/充值继续关闭。未发送 Stripe 测试事件或执行付费测试，详见 [接线记录](../backend/stripe-payment#当前独立-webhook-接线验收)。
-
-- [x] 自有 v1.8.7.2.1 已包含 P5/Stripe 1.1.0；三类正式镜像双架构、OCI 提交/版本、两个 Host Updater 哈希与 Compose 均已核验。us1 源站证书、反代语法和 TLS 握手通过；不再以官方旧版缺少功能作为当前发布阻塞。
-
-- [x] 按授权完成 us1 正式镜像受限部署、首管理员、初始备份恢复及重启验收；公网维护关闭，Google/注册/迁移关闭，每日赠送与支付渠道均未启用。未进行真实付费测试。
-- [ ] 由用户安全注入 Google/Stripe 配置，完成真实 OAuth 与最终版本 webhook 接线和独立验收；不因基础部署成功直接开放登录或充值。安装器首次部署内部令牌初始化顺序需另行补修和专项验证。
-
-- 已实现 Stripe RPC 支付插件：托管银行卡收银台、查单、关单、Webhook 原文签名校验与宿主幂等入账；配置使用 USD/CNY，沿用现有结算换算规则。暂不支持账单下载、订阅和退款。
-- [x] 1.1.0 双站归属专项通过：插件层三类事件及重复通知、跨站查单/关单拒绝；宿主验证同订单号他站事件零写入、本站重复通知唯一入账、金额冲突不重复增加余额；真实 Gin 路由与打包 RPC 验证独立端点和已忽略响应。`go test ./payment-plugins ./internal/payment ./payment-sdk` 与 `go test ./internal/app ./internal/handler -run '^TestStripe' -count=1` 通过，六个平台插件包重新构建。仅本机合成数据，未覆盖 Stripe 服务端真实投递、生产部署和真实付款。
-- [ ] Stripe 测试模式核对收银跳转、回调入账、重复事件、过期关单和金额不匹配；尚未调用真实支付接口。
+- [ ] 使用测试模式核对 Checkout 回跳、签名校验及重复通知只入账一次。
 
 ## Google 登录
 

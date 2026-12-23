@@ -1,4 +1,4 @@
-# 影策 · AI 文档索引
+# FrameIsle · 文档索引
 
 面向 AI 的短索引。详细文档维护规则见 [AGENTS.md](../AGENTS.md) 第 9 节「文档与交付」。
 
@@ -6,19 +6,18 @@
 
 - [后端持久日志与请求排障](content/docs/backend/persistent-logs.mdx)：按天归档、14 天保留、请求响应脱敏及部署验收。
 
-- [FrameIsle v1.8.7.2.1 发布与部署验收](content/docs/backend/frameisle-release-1-8-7-2-1.mdx)：自有 Release、双架构产物、us1 受限部署、初始化、备份恢复与开放边界。
-- [FrameIsle us1 部署与上线清单](content/docs/backend/frameisle-us1-launch.mdx)：保留部署前历史方案与后续 Google/Stripe、迁移接线步骤；当前实际状态以上述验收记录为准。
+- [FrameIsle 分支与发布](content/docs/backend/frameisle-ci-scope.mdx) · [版本与更新器](https://github.com/walkershadow/open-ai-canvas/releases)
 
-用户要求部署服务器时，默认使用官方 Release 镜像、`docker-compose.deploy.yml` 和 Host Updater。本地 SQLite 构建与自定义 Compose 不属于后台在线更新管理范围。
+用户要求部署服务器时，默认使用 FrameIsle Release 镜像、`docker-compose.deploy.yml` 和 Host Updater。本地 SQLite 构建与自定义 Compose 不属于后台在线更新管理范围。
 
-- [Docker 部署](content/docs/overview/docker.mdx)：默认服务器方案、Compose 选择与已有部署核对。
+- [Docker 部署](../docker-compose.deploy.yml)：默认服务器方案、Compose 选择与已有部署核对。
 - [在线更新与安全回退](content/docs/backend/system-update.mdx)：受管部署条件、安装、备份、迁移和回退。
 - [本地开发](content/docs/backend/local-development.mdx)：宿主机与热更新开发环境。
 - [Stripe 支付插件](content/docs/backend/stripe-payment.mdx)：托管收银台、签名回调和测试配置；[Google 登录](content/docs/backend/http-api.mdx#google-登录与首次注册)说明独立 OAuth 客户端配置与注册边界。
 
 ## 设计沉淀
 
-- [海外开放 API 与余额迁移首期实施方案](content/docs/backend/external-api-migration-phase-one.mdx)：P0 已冻结，公共基础、视频/图片/文本核心、P4 MCP 和 P5 新站迁移侧已实现；[双站 USD 余额迁移](content/docs/backend/balance-migration.mdx)说明默认关闭、源站未实现及上线阻塞。每日赠送未启用。
+- [海外开放 API 与余额迁移首期实施方案](content/docs/backend/external-api-migration-phase-one.mdx)：P0 已冻结，公共基础、视频/图片/文本核心、P4 MCP 和 P5 新站迁移侧已实现；[双站 USD 余额迁移](content/docs/backend/balance-migration.mdx)说明迁移合同与隔离测试方法。每日赠送未启用。
 - [海外 API 兼容基线与 P0 配置核对](content/docs/backend/external-api-p0-baseline.mdx)：核心视频协议、含管理员调整的剩余额度迁移、待转出与旧站同步、历史审计证据（P0 已冻结；P1 具体实现状态见待测试）。
 
 - [短剧拆镜与段间连续性调研](design/short-drama-shot-continuity-research.md)：对照制作台、同类产品和公开 Skill，区分同镜续拍、同场换镜与换场，附真实样片回查方法（调研建议，未实施）。

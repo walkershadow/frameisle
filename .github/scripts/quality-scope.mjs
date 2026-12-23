@@ -47,7 +47,7 @@ async function main() {
         try {
             const repo = process.env.GITHUB_REPOSITORY;
             if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '')) throw new Error('Invalid repository');
-            const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/publish-images.yml/runs?branch=dev&event=push&status=success&per_page=100`, {
+            const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/publish-images.yml/runs?branch=main&event=push&status=success&per_page=100`, {
                 headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20000),
             });
             if (!response.ok) throw new Error('Baseline unavailable');
@@ -55,7 +55,7 @@ async function main() {
             base = ancestorBaseline(runs.map(run => run.head_sha), head, {
                 isAncestor(sha, target) { try { git('merge-base', '--is-ancestor', sha, target); return true; } catch { return false; } },
             });
-            if (base) reason = 'Latest successful ancestral dev publication';
+            if (base) reason = 'Latest successful ancestral main checks';
         } catch { reason = 'Baseline lookup failed; full checks'; }
     }
     // Deletions and both sides of renames matter to the affected subsystem.

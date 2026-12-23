@@ -20,10 +20,17 @@ Quality checks 先执行 `.github/scripts/quality-scope.mjs`，在 Actions summa
 
 这是按子系统划分，后端变更仍执行既有后端测试分片，并未宣称按单个 Go 函数精确选择测试。前端共用依赖保守触发 E2E。
 
+## 分支与更新
+
+- `dev` 接收功能 PR，通过验证后合入稳定分支 `main`。两个分支的推送只做检查。
+- `upstream-main` 镜像官方 main。在已核实 upstream 指向 ddcat-ai/open-ai-canvas 后运行 `git fetch --no-tags upstream main` 和 `git push origin refs/remotes/upstream/main:refs/heads/upstream-main`。只允许快进，整合到 dev 需另行决定。
+- 发布前等待 main 成功，核对 VERSION 与 CHANGELOG，再为同一提交打 v 开头的版本标签。发布期间不要移动 main。标签触发三类镜像、Host Updater 和校验清单的构建。正式数字版本同时更新 latest，预发布只更新版本与 SHA 标签。
+- 已有部署保留原仓库和镜像路径，使用版本标签与同版本更新器。发布前核验升级和回退，生产参数及验收原稿保存在仓库外。
+
 ## 比较基线
 
 - PR：使用 PR 基线与当前 checkout 的 merge base。
-- dev 推送及未复用同提交 dev 检查的 tag：从最近 100 次成功 dev 发布记录中选取当前提交的最近成功祖先，比较累计改动，而非只比较最后一次 push。上一轮失败的后端改动不会因为下一轮只改 CSS 就漏检。
+- 分支推送和未复用检查的版本标签使用最近成功的 main 祖先作为比较基线。
 - API 查询失败、找不到可信祖先、手动运行等情况：完整检查。查询只使用 Actions 临时 token，不输出 token，也不读取生产配置。
 - 删除文件和跨目录重命名同时考虑原路径与新路径。
 
@@ -31,12 +38,4 @@ Quality checks 先执行 `.github/scripts/quality-scope.mjs`，在 Actions summa
 
 `Required checks passed` 汇总门禁始终执行：范围判断必须成功；必需检查必须 success；不需要的检查必须是 skipped。失败、取消、输出缺失或意外跳过均拒绝。后端需要时仍要求全部分片成功、集成依赖用例未跳过。
 
-保留原有版本与 CHANGELOG 校验、镜像构建和提交标签检查、检查通过后才推广版本镜像、Host Updater 附件及 SHA256SUMS。tag 仅在同一提交 dev 发布成功时复用其检查。未修改服务器更新流程和任何业务开关。本改动收窄验证范围，不跳过正式镜像构建，也不复用其他版本的后端镜像冒充新版本。
-
-如分支保护需要一个稳定的必需检查，应使用 `Required checks passed` 汇总项；现有 Backend checks 和 Web checks 名称保留，没有自动修改 GitHub 分支保护配置。
-
-## 验证
-
-30 项 Node 专项测试覆盖范围分类、失败基线、重命名和发布门禁；两个 workflow YAML 解析及 job 依赖检查通过。使用 v1.8.7.2.6 到 v1.8.7.2.7 的实际 diff 回放，结果只有 web=true，其余 web_logic/previs/backend/agent/payment=false，符合局部滚动样式只构建前端的预期。
-
-CI 规则自身变更属于完整检查范围，因此本次规则上线的第一轮仍完整执行；后续小改动才使用收窄后的路径。
+只有同一 SHA 的 main 推送已成功时，标签才可复用检查。版本镜像仍重新构建，发布前核对版本号和变更日志。

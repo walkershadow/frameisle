@@ -32,7 +32,7 @@ function fixture(overrides = {}) {
         PATH: `${bin}:${process.env.PATH}`,
         GITHUB_OUTPUT: output,
         GITHUB_SHA: sha,
-        GITHUB_REF: "refs/heads/dev",
+        GITHUB_REF: "refs/tags/v1.5.5",
         GITHUB_REPOSITORY: "fixture/repo",
         IMAGE: "ghcr.io/fixture/image",
         VERSION_TAG: "1.5.5",
@@ -77,42 +77,38 @@ describe("commit image reuse", () => {
 });
 
 describe("digest promotion", () => {
-    test("current dev promotes latest and SHA tags using digests", () => {
-        const repo = fixture();
-        expect(repo.run("promote-image.sh").status).toBe(0);
-        expect(repo.call()).toContain("ghcr.io/fixture/image:latest");
-        expect(repo.call()).toContain(`ghcr.io/fixture/image@sha256:${digest}`);
-        expect(repo.call()).toContain(`ghcr.io/fixture/image:sha-${sha}`);
-        expect(repo.call()).not.toContain("ghcr.io/fixture/image:1.5.5");
-    });
-    test("stale dev cannot roll latest back", () => {
+    for (const branch of ["dev", "main", "upstream-main"]) {
+        test(`branch ${branch} cannot publish any images`, () => {
+            const repo = fixture({ GITHUB_REF: `refs/heads/${branch}` });
+            expect(repo.run("promote-image.sh").status).not.toBe(0);
+            expect(repo.call()).toBe("");
+        });
+    }
+    test("stale release cannot roll latest back", () => {
         const repo = fixture({ MOCK_MAIN: "c".repeat(40) });
-        expect(repo.run("promote-image.sh").status).toBe(0);
-        expect(repo.call()).not.toContain(":latest");
+        expect(repo.run("promote-image.sh").status).not.toBe(0);
+        expect(repo.call()).toBe("");
     });
-    test("tag release promotes the exact version without touching latest", () => {
-        const repo = fixture({ GITHUB_REF: "refs/tags/v1.5.5" });
+    test("prerelease keeps latest unchanged", () => {
+        const repo = fixture({ GITHUB_REF: "refs/tags/v1.8.7.2.1-rc1", VERSION_TAG: "1.8.7.2.1-rc1" });
         expect(repo.run("promote-image.sh").status).toBe(0);
-        expect(repo.call()).toContain("ghcr.io/fixture/image:1.5.5");
-        expect(repo.call()).not.toContain(":latest");
-    });
-    test("official main cannot change the self-hosted latest tag", () => {
-        const repo = fixture({ GITHUB_REF: "refs/heads/main" });
-        expect(repo.run("promote-image.sh").status).toBe(0);
+        expect(repo.call()).toContain("ghcr.io/fixture/image:1.8.7.2.1-rc1");
         expect(repo.call()).not.toContain(":latest");
     });
     test("self-hosted five-component release keeps its exact version", () => {
         const repo = fixture({ GITHUB_REF: "refs/tags/v1.8.7.2.1", VERSION_TAG: "1.8.7.2.1" });
         expect(repo.run("promote-image.sh").status).toBe(0);
         expect(repo.call()).toContain("ghcr.io/fixture/image:1.8.7.2.1");
-        expect(repo.call()).not.toContain(":latest");
+        expect(repo.call()).toContain(`ghcr.io/fixture/image@sha256:${digest}`);
+        expect(repo.call()).toContain(`ghcr.io/fixture/image:sha-${sha}`);
+        expect(repo.call()).toContain("ghcr.io/fixture/image:latest");
     });
     test("missing architecture blocks every tag update", () => {
         const repo = fixture({ EXPECTED_DIGESTS: "2" });
         expect(repo.run("promote-image.sh").status).not.toBe(0);
         expect(repo.call()).toBe("");
     });
-    test("failure to resolve dev blocks promotion", () => {
+    test("failure to resolve main blocks promotion", () => {
         const repo = fixture({ MOCK_GH_ERROR: "1" });
         expect(repo.run("promote-image.sh").status).not.toBe(0);
         expect(repo.call()).toBe("");

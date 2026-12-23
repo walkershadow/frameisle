@@ -66,34 +66,33 @@ description: Host Updater、Release 检查、数据库备份迁移、健康验�
 
 ## 安装与升级约束
 
-GHCR 镜像部署必须把 `CANVAS_IMAGE_TAG` 固定到具体 Release，并把 `CANVAS_BACKEND_IMAGE`、`CANVAS_WEB_IMAGE` 固定到所选 GHCR 或南大源的 digest，不可使用 `latest` 或仅使用可变 tag。首次安装时显式指定 Release：
+FrameIsle 受管部署使用 [本仓库的 Release](https://github.com/walkershadow/open-ai-canvas/releases)。已有部署无需因分支调整重装或更改更新器。首次部署时先核对同一标签下的三个镜像、两架构 Host Updater 和 `SHA256SUMS`。
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/ddcat-ai/open-ai-canvas/main/scripts/install-server-image.sh \
-  | sudo env CANVAS_IMAGE_TAG=v1.5.7.1 bash
-```
+安装脚本沿用上游默认值。部署 FrameIsle 时应显式指定以下来源，避免混用两个项目的产物。
 
-已有部署只安装更新器时，先确认 `.env` 已包含两个 `@sha256:...` 镜像引用，再执行：
+| 参数 | 来源 |
+| --- | --- |
+| `REPOSITORY` 与更新器服务的 `CANVAS_UPDATER_REPOSITORY` | `walkershadow/open-ai-canvas` |
+| `IMAGE_REPOSITORY` | `ghcr.io/walkershadow/open-ai-canvas` |
+| `REPOSITORY_REF` 与 `CANVAS_IMAGE_TAG` | 同一已核实的 FrameIsle Release 标签，包含 v 前缀 |
+| `COMPOSE_URL` 与 `UPDATER_INSTALL_URL` | 本仓库同一标签下的 `docker-compose.deploy.yml` 和 `scripts/install-host-updater.sh` 原始文件地址 |
 
-```bash
-cd /opt/open-ai-canvas
-curl -fsSL https://raw.githubusercontent.com/ddcat-ai/open-ai-canvas/main/scripts/install-host-updater.sh | sudo bash
-```
+安装后核对后端、前端及 Agent 镜像固定到对应摘要，并确认 systemd 更新器的仓库配置持久生效。生产环境不跟踪 latest。
 
 脚本会下载与当前 Release 匹配的 Linux amd64/arm64 二进制和 `SHA256SUMS`，生成随机 `CANVAS_UPDATER_TOKEN`，创建 systemd 服务、Socket 目录、状态目录和 `backups/`。Token 只保存在服务器 `.env` 与 root-only 更新器环境文件中。
 
 ## 镜像发布与质量门禁
 
-`main` 推送、`v*` 标签和手动发布统一由 `.github/workflows/publish-images.yml` 编排。发布先调用可复用的 `quality.yml`；PR 仍直接运行质量检查。Go 测试、前端格式、类型、Lint、单测和 Chrome E2E 任一失败，都不能进入镜像构建和发布阶段。若仓库规则配置了必需检查，切换后应核对实际 check 名称，避免仍等待旧的独立 push 工作流。
+分支推送仅执行检查。版本标签须指向 main 当前提交。质量检查与标签镜像构建可并行，检查失败则禁止推广及创建 Release。详见[分支与检查范围](./frameisle-ci-scope)。
 
 构建和发布分为以下阶段：
 
 1. 校验 `VERSION`；版本标签必须与文件一致，且存在对应 `CHANGELOG.md` 标题。构建时间取提交时间，同一 SHA 不因重跑而改变。
 2. 后端分别在 `ubuntu-24.04`（AMD64）和 `ubuntu-24.04-arm`（ARM64）原生编译，保留 CGO 与三个服务/迁移二进制。支付插件在每个平台的镜像阶段重新打包并执行 smoke；PR 则独立执行双架构 smoke，不依赖发布。
 3. 前端 Bun 构建阶段固定到 `BUILDPLATFORM`，静态资源只生成一次，再放入 AMD64/ARM64 nginx 镜像。Bun 与 `web/package.json`、质量检查保持 `1.3.9` 一致。
-4. 先推送 `sha-<完整提交>-amd64/arm64` 后端镜像及 `sha-<完整提交>-multi` 前端镜像，以摘要 artifact 传递结果。两种后端架构和前端全部成功后，才从摘要合并发布 manifest，不用可变标签作为合并源。
-5. 同一 SHA 的 main/tag 发布串行运行。tag 一轮先查同 SHA 的 main 一轮：已整体成功就跳过质量检查，直接推广镜像并创建 Release；没有成功的 main 一轮（例如先推 tag、main 检查失败、查询出错）时照常完整检查。发版应先推 main 再推 tag。只有明确的镜像不存在可以转入构建，鉴权、限流、网络和异常摘要必须报错。
-6. 发布保留完整 SHA 和短 SHA 标签；只有版本 tag 推送写入具体版本标签。`main` 只有在仍是远端最新提交时才更新 `latest`，旧提交的慢任务不能覆盖新版本。正式部署由安装器和更新器解析并落盘 digest，不依赖 `latest`。
+4. 使用各架构上传的摘要生成 manifest，核对前端、后端和 Agent 架构完整性。
+5. 同一 SHA 的 main 和 tag 串行。仅复用成功的 main 检查，未命中则按改动范围重新检查。版本镜像始终重新构建。
+6. 正式数字版本推广版本标签、SHA 与 latest，预发布不改 latest。
 
 Go 测试分 5 个并行 Runner：`internal/app` 的顶层用例按名字排序后轮转分成 `app-1`…`app-4`，其余包为 `rest`（同时做 gofmt 检查）。`Backend checks` 汇总各分片结果，要求全部通过并核对依赖 PostgreSQL / Redis 的用例确实运行，检查名保持不变。Go 检查显式使用 `backend/go.sum` 作为缓存依赖键，汇总后上传 `go-test-timings`（JSONL），可按 `Test` / `Elapsed` 定位慢测试。Docker 的后端模块下载保留在普通镜像层，编译步骤可以直接读取；支付插件只按实际 import 下载依赖，不重复预取完整后端模块图。版本参数下移到编译入口。GHA 构建缓存按镜像和架构隔离，避免并行任务共用同一 scope。`go-build` cache mount 只用于同一个 builder 内的复用，当前没有额外的跨 Runner mount 导出方案；不能把它当作持久编译缓存。冷缓存首轮和缓存上传仍可能较慢，需要比较连续两轮的实际耗时。
 
