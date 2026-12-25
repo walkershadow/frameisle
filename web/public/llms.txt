@@ -5,6 +5,7 @@
 FrameIsle is the upgraded successor to AI Creator. Public pages are English. Model availability and pricing depend on the current account; the submission quote is authoritative.
 
 ## Public pages
+- [API documentation](https://frameisle.xprismai.com/docs/api): REST authentication, models, video, images, text and request recovery.
 - [FrameIsle](https://frameisle.xprismai.com/): Product overview and workspace entry.
 - [MCP documentation](https://frameisle.xprismai.com/docs/mcp): Authentication, tool list, results and recovery.
 - [Models](https://frameisle.xprismai.com/models): Video, image and text model families; use list_models for current product identifiers (modelKey) and API IDs (id).

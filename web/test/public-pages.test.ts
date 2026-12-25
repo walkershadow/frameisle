@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
 import { publicPages, renderPublicPage } from "../build/public-pages";
+import { comparisons, comparisonSection, pricingFaq, savings } from "../build/public-pricing";
 
 describe("crawlable public pages", () => {
     test("prices are server included from guest projection, not a baked model list", () => {
@@ -27,7 +28,13 @@ describe("crawlable public pages", () => {
                 expect(doc.querySelector('meta[property="og:description"]')?.getAttribute("content")).toBe(page.description);
                 expect(doc.querySelector('meta[name="twitter:card"]')).not.toBeNull();
                 const schema = JSON.parse(doc.querySelector('script[type="application/ld+json"]')!.textContent!);
-                expect(schema["@graph"].map((entry: { "@type": string }) => entry["@type"])).toEqual(["Organization", "SoftwareApplication"]);
+                const hasPricing = page.path === "/models" || page.path === "/pricing";
+                expect(schema["@graph"].map((entry: { "@type": string }) => entry["@type"])).toEqual([...(hasPricing ? ["FAQPage"] : []), "Organization", "SoftwareApplication"]);
+                if (hasPricing) {
+                    expect(schema["@graph"][0].mainEntity.map((item: { acceptedAnswer: { text: string } }) => item.acceptedAnswer.text)).toEqual(pricingFaq.map((item) => item.answer));
+                    for (const item of pricingFaq) expect(doc.body.textContent).toContain(item.answer);
+                    expect(doc.querySelectorAll(".comparison-card").length).toBe(3);
+                }
                 const scripts = doc.querySelectorAll('script:not([type="application/ld+json"])');
                 expect(scripts.length).toBe(1);
                 expect(scripts[0].getAttribute("src")).toBe("/src/promotion.ts");
@@ -38,6 +45,28 @@ describe("crawlable public pages", () => {
             }
         });
     }
+    test("API docs expose REST generation and recovery without JavaScript", () => {
+        const html = renderPublicPage(publicPages.find((page) => page.path === "/docs/api")!);
+        for (const text of ["/v1/videos", "/v1/images/generations", "/v1/chat/completions", "Bearer", "Idempotency-Key", "/v1/images/requests/", "/v1/chat/requests/"]) expect(html).toContain(text);
+        const nginx = readFileSync(new URL("../../nginx.conf", import.meta.url), "utf8");
+        expect(nginx).toContain("location = /docs/api { try_files /public-pages/api.html =404; }");
+        for (const page of publicPages) expect(renderPublicPage(page)).toContain('href="/docs/api"');
+    });
+    test("approved comparisons preserve duration, cost allocation and proportional bars", () => {
+        expect(comparisons.map((item) => [item.seconds, item.credits])).toEqual([
+            [10, 50],
+            [15, 80],
+            [30, 280],
+        ]);
+        expect(savings(0.5, 2.4)).toBe("79.2");
+        expect(savings(0.8, 3.6)).toBe("77.8");
+        expect(savings(2.8, (210 * 39) / 1000)).toBe("65.8");
+        const html = comparisonSection();
+        expect(html).toContain("width:20.83%");
+        expect(html).toContain("width:34.19%");
+        expect(html).toContain("snapshot");
+        expect(html).toContain("Public rates are rounded");
+    });
     test("MCP docs describe the real endpoint and credential mechanism", () => {
         const html = renderPublicPage(publicPages.find((page) => page.path === "/docs/mcp")!);
         for (const text of ["https://frameisle.xprismai.com/mcp", "Bearer", "Streamable HTTP", "list_models", "recover_request", "get_result"]) expect(html).toContain(text);

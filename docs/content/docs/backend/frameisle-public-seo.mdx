@@ -5,6 +5,10 @@ description: 英文静态公开内容、抓取文件、应用 noindex 与真实 
 
 # 公开页面与抓取边界
 
+模型与价格页展示积分美元参考换算、三个已核准案例的价格条形图和可见 FAQ。对比按指定模型、720p、10/15/30 秒展示本站最低按次路线与对手指定月付或公开费率；条形从零起算、同卡同比例，计算用未舍入值。对比是标注日期的静态快照，不等于下方实时游客目录；价格或规格变化时需重新核准快照。Higgsfield 使用指定的 $39/1,000 积分月付口径，fal.ai 按展示秒价估算，不声称所有套餐或质量等价。FAQPage JSON-LD 与可见答案来自同一数据源，不保证搜索富结果或 AI 引用。
+
+`/docs/api` 是独立 REST 接入入口，与 `/docs/mcp` 并列显示在公开导航中，纳入 sitemap 和 llms.txt。正文复用应用内的认证、模型目录、视频、图片、文本与请求恢复文档，构建为不依赖 JavaScript 的 HTML；不会执行示例中的生成请求。
+
 Vite 的 `web/build/public-pages.ts` 在正式构建时生成 `/`、`/docs/mcp`、`/models`、`/pricing` 的英文 HTML，以及只包含这些页面的 sitemap。Nginx 按固定路径提供文件；模型与价格页通过 SSI 在请求时插入后端游客目录 HTML，不依赖浏览器 JavaScript。每页独立 title、description、canonical、Open Graph、Twitter 和 Organization/SoftwareApplication JSON-LD；使用现有正式站 Logo 的静态副本。`<head>` 同时声明 `/frameisle-logo.png` 与 `/favicon.ico`。`favicon.ico` 由同一枚深色底渐变 F 导出，放在 `web/public`，按静态图标提供。
 
 首页提供 `/create` 工作区入口。`/models` 按模型分类展示公开规格的最低标准价格，按生成秒数和按次分别比较，带参考视频的特殊费率不混入标准起价。`/pricing` 展示具体模型的全部价格档、规格、Token 输入／输出／缓存价格、条件 Token 规则、图片像素与输入用量价格及参考视频费率。只展示游客默认组能访问的启用模型和售价，不展示内部成本、Key、上游地址或账号私价。

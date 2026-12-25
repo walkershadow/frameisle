@@ -6,6 +6,9 @@
     --public-border: #ddd;
     --public-panel: #f6f6f7;
     --public-radius: 1rem;
+    --public-accent: #08766b;
+    --public-accent-soft: #e6f7f3;
+    --public-bar: #85858e;
 }
 @media (prefers-color-scheme: dark) {
     :root {
@@ -14,6 +17,9 @@
         --public-muted: #bbb;
         --public-border: #333;
         --public-panel: #19191c;
+        --public-accent: #50e8d3;
+        --public-accent-soft: #142e2a;
+        --public-bar: #777781;
     }
 }
 * {
@@ -33,6 +39,117 @@ footer {
     max-width: 72rem;
     margin: auto;
     padding: 2rem clamp(1.25rem, 5vw, 4rem);
+}
+.credit-conversion {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--public-accent);
+    border-radius: var(--public-radius);
+    background: var(--public-accent-soft);
+    margin-block: 2rem;
+}
+.credit-conversion strong {
+    font-size: 1.4rem;
+    color: var(--public-accent);
+}
+.credit-conversion span {
+    flex: 1 1 20rem;
+}
+.price-comparison > h2 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    letter-spacing: -0.04em;
+    margin-block: 0.5rem;
+}
+.comparison-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
+}
+.comparison-card {
+    padding: 1.5rem;
+    border: 1px solid var(--public-border);
+    border-radius: var(--public-radius);
+    background: var(--public-panel);
+    min-width: 0;
+}
+.comparison-card .eyebrow {
+    margin: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+}
+.comparison-card h3 {
+    margin-block: 0.5rem;
+    font-size: 1.4rem;
+}
+.comparison-price {
+    color: var(--public-accent);
+    font-size: 3.5rem;
+    font-weight: 800;
+    line-height: 1.15;
+    margin-block: 1.5rem 0.75rem;
+}
+.comparison-price span {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 400;
+    color: var(--public-muted);
+    margin-top: 0.5rem;
+}
+.comparison-saving {
+    color: var(--public-accent);
+    font-weight: 700;
+    min-height: 3.4em;
+}
+.comparison-row {
+    margin-block: 1rem;
+}
+.comparison-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.comparison-track {
+    margin-top: 0.35rem;
+    height: 0.65rem;
+    background: var(--public-border);
+    border-radius: var(--public-radius);
+    overflow: hidden;
+}
+.comparison-track span {
+    display: block;
+    height: 100%;
+    background: var(--public-bar);
+    border-radius: inherit;
+}
+.comparison-own {
+    color: var(--public-accent);
+    font-weight: 700;
+}
+.comparison-own .comparison-track span {
+    background: var(--public-accent);
+}
+.comparison-detail,
+.comparison-method,
+.comparison-card details {
+    font-size: 0.875rem;
+    color: var(--public-muted);
+}
+.comparison-method {
+    margin-block: 1.5rem 3rem;
+}
+.pricing-faq details {
+    border-bottom: 1px solid var(--public-border);
+    padding-block: 1rem;
+}
+summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+summary:focus-visible {
+    outline: 2px solid var(--public-accent);
+    outline-offset: 4px;
 }
 .price-kind,
 .price-note {
