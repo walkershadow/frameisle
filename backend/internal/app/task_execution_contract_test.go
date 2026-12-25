@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"yingce/backend/internal/model"
 	"yingce/backend/internal/protocol"
@@ -117,6 +118,9 @@ func TestRetryTaskReleasesLeftoverReservationBeforeNewSuccess(t *testing.T) {
 				t.Fatalf("create: task=%+v err=%v", task, err)
 			}
 			oldOrderID := task.BillingOrderID
+			if err := db.Model(&model.Task{}).Where("id = ?", task.ID).Update("attempts", 1).Error; err != nil {
+				t.Fatal(err)
+			}
 			if err := s.repo.MarkBillingRunning(oldOrderID); err != nil {
 				t.Fatal(err)
 			}
@@ -172,6 +176,20 @@ func TestRetryTaskReleasesLeftoverReservationBeforeNewSuccess(t *testing.T) {
 			if (retried.BillingOrderID == "") != (mode == "free_retry") {
 				t.Fatalf("unexpected new order=%q", retried.BillingOrderID)
 			}
+			claimed, err := s.repo.ClaimNextTask("retry-worker", time.Minute)
+			if err != nil || claimed == nil || claimed.Attempts != 2 {
+				t.Fatalf("retry claim=%+v err=%v", claimed, err)
+			}
+			attempt, err := s.beginTaskRouteAttempt(claimed)
+			if err != nil || attempt == nil || attempt.RouteRun != claimed.RouteRun || attempt.DispatchState != "not_sent" || attempt.ProviderRequestID != "" {
+				t.Fatalf("explicit retry blocked or reused old submission: %+v %v", attempt, err)
+			}
+			if err := s.markRouteAttemptDispatching(attempt); err != nil {
+				t.Fatalf("fresh retry cannot dispatch: %v", err)
+			}
+			if _, err := s.beginTaskRouteAttempt(claimed); !isRouteDispatchUncertain(err) {
+				t.Fatalf("unknown retry submission allowed a second dispatch: %v", err)
+			}
 			if err := db.Model(&model.Task{}).Where("id = ?", task.ID).Updates(map[string]any{"status": model.TaskStatusSucceeded, "result_json": `{"text":"done"}`}).Error; err != nil {
 				t.Fatal(err)
 			}
@@ -199,7 +217,7 @@ func TestRetryTaskReleasesLeftoverReservationBeforeNewSuccess(t *testing.T) {
 }
 
 func TestRetryTaskPreservesUnresolvedBillingEvidence(t *testing.T) {
-	for _, mode := range []string{"uncertain", "unknown", "missing_diagnostic", "result_persistence", "recovery", "successful_call", "other_order_failure", "refund_failure", "new_reservation_failure", "settled", "refunded"} {
+	for _, mode := range []string{"uncertain", "unknown", "missing_diagnostic", "result_persistence", "recovery", "successful_call", "other_order_failure", "refund_failure", "new_reservation_failure", "attempt_failure", "settled", "refunded"} {
 		t.Run(mode, func(t *testing.T) {
 			s, db, _, _ := creationTestService(t)
 			task, err := s.CreateTask("user", creationTextRequest())
@@ -262,6 +280,11 @@ func TestRetryTaskPreservesUnresolvedBillingEvidence(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if mode == "attempt_failure" {
+				if err := db.Exec("CREATE TRIGGER reject_attempt BEFORE INSERT ON route_attempts BEGIN SELECT RAISE(ABORT, 'attempt unavailable'); END").Error; err != nil {
+					t.Fatal(err)
+				}
+			}
 			before, err := s.repo.CreditAccount(task.UserID)
 			if err != nil {
 				t.Fatal(err)
@@ -294,6 +317,9 @@ func TestRetryTaskPreservesUnresolvedBillingEvidence(t *testing.T) {
 			}
 			if err := db.Model(&model.CreditLedgerEntry{}).Where("billing_order_id = ? AND type = ?", oldOrderID, model.CreditLedgerRefund).Count(&count).Error; err != nil || count != 0 {
 				t.Fatalf("refund entries=%d err=%v", count, err)
+			}
+			if err := db.Model(&model.RouteAttempt{}).Where("task_id = ?", task.ID).Count(&count).Error; err != nil || count != 0 {
+				t.Fatalf("failed retry left submission records=%d err=%v", count, err)
 			}
 		})
 	}

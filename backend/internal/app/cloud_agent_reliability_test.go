@@ -402,6 +402,14 @@ func TestCloudAgentReliabilityDirectChannelDispatchGuard(t *testing.T) {
 	if ctx1.Value(providerSubmissionKeyContext{}) != ctx2.Value(providerSubmissionKeyContext{}) {
 		t.Fatal("recovery changed upstream key")
 	}
+	// A run counter alone is not proof of an authorized, unsent retry.
+	for _, run := range []int{0, 4} {
+		missing := *task
+		missing.ID, missing.RouteRun, missing.ProviderRequestID = "missing-attempt", run, ""
+		if _, err := s.beginTaskRouteAttempt(&missing); !isRouteDispatchUncertain(err) {
+			t.Fatalf("missing submission evidence allowed dispatch for run %d: %v", run, err)
+		}
+	}
 }
 
 func TestCloudAgentReliabilityPendingCancellationRecoveredByScheduler(t *testing.T) {

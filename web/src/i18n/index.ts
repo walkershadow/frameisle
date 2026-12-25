@@ -18,6 +18,7 @@ import { modelPickerMessages } from "./model-picker-messages";
 import { generationProgressMessages } from "./generation-progress-messages";
 import { galleryMessages } from "./gallery-messages";
 import { giftCreditMessages } from "./gift-credit-messages";
+import { contactMessages } from "./contact-messages";
 
 const CORE_CATALOGS: Record<AppLocale, object> = { "zh-CN": zhCN, "en-US": enUS, "fr-FR": frFR, "de-DE": deDE, "ja-JP": jaJP, "ko-KR": koKR };
 
@@ -35,6 +36,7 @@ function buildResources(): Resource {
                     generationProgress: code === "zh-CN" ? generationProgressMessages["zh-CN"] : generationProgressMessages["en-US"],
                     gallery: galleryMessages[code],
                     giftCredits: code === "zh-CN" ? giftCreditMessages["zh-CN"] : giftCreditMessages["en-US"],
+                    contact: contactMessages[code],
                     personalAppearance: personalAppearanceMessages[code],
                     personalAvatar: personalAvatarMessages[code],
                     ...Object.fromEntries(Object.entries(AREA_CATALOGS).map(([area, catalog]) => [area, catalog[code]])),

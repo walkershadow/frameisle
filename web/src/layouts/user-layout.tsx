@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
+import { ContactWidget } from "@/components/layout/contact-widget";
 import { ConfigProvider } from "antd";
 
 import { AppWorkspaceShell } from "@/components/layout/app-top-nav";
@@ -111,6 +112,7 @@ export default function UserLayout({ children }: { children: ReactNode }) {
                     <TeamInvitationCenter key={userId} />
                 </>
             ) : null}
+            <ContactWidget />
         </ConfigProvider>
     );
 }

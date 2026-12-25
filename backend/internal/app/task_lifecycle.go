@@ -91,7 +91,14 @@ func (w *taskLifecycleCoordinator) retryTask(userID string, id string) (*model.T
 	if err := s.ensureTaskProjectActive(userID, task.ProjectID); err != nil {
 		return nil, err
 	}
-	task, err = s.repo.RetryTaskWithBilling(userID, task, billingOrder, policy.Task.ActiveTaskLimit, authorizeRetryBillingRelease)
+	var retryAttempt *model.RouteAttempt
+	if task.LogicalModelID == "" {
+		retryAttempt, err = s.prepareDirectTaskAttempt(task)
+		if err != nil {
+			return nil, err
+		}
+	}
+	task, err = s.repo.RetryTaskWithBilling(userID, task, billingOrder, policy.Task.ActiveTaskLimit, retryAttempt, authorizeRetryBillingRelease)
 	if errors.Is(err, repository.ErrTaskBillingReview) {
 		return nil, BadAuthRequest("上一次调用费用仍在核对中，处理完成前不能重复提交")
 	}

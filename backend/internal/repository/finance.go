@@ -176,7 +176,7 @@ func (r *Repository) CreateTaskWithActiveLimit(task *model.Task, activeTaskLimit
 	})
 }
 
-func (r *Repository) RetryTaskWithBilling(userID string, prepared *model.Task, order *model.BillingOrder, activeTaskLimit int, authorizeRelease ...func(*Repository, *model.Task, *model.BillingOrder) error) (*model.Task, error) {
+func (r *Repository) RetryTaskWithBilling(userID string, prepared *model.Task, order *model.BillingOrder, activeTaskLimit int, retryAttempt *model.RouteAttempt, authorizeRelease ...func(*Repository, *model.Task, *model.BillingOrder) error) (*model.Task, error) {
 	var task model.Task
 	taskID := prepared.ID
 	err := r.db.Transaction(func(tx *gorm.DB) error {
@@ -248,7 +248,15 @@ func (r *Repository) RetryTaskWithBilling(userID string, prepared *model.Task, o
 		if err := tx.Delete(&model.TaskTextDelta{}, "user_id = ? AND task_id = ?", userID, taskID).Error; err != nil {
 			return err
 		}
-		return tx.First(&task, "id = ? AND user_id = ?", taskID, userID).Error
+		if err := tx.First(&task, "id = ? AND user_id = ?", taskID, userID).Error; err != nil {
+			return err
+		}
+		if retryAttempt != nil {
+			// 入队、预扣和新一轮未提交记录必须一起提交，不能留下无提交证据的重试。
+			retryAttempt.TaskID, retryAttempt.RouteRun = task.ID, task.RouteRun
+			return tx.Create(retryAttempt).Error
+		}
+		return nil
 	})
 	return &task, err
 }

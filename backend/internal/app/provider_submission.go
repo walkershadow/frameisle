@@ -24,6 +24,22 @@ func (s *Service) createDirectTaskAttempt(task *model.Task) (*model.RouteAttempt
 	if task.Attempts > 1 && task.ProviderRequestID == "" {
 		return nil, routeDispatchUncertainError{"旧任务已尝试执行但缺少提交记录，为避免重复扣费已停止自动重发"}
 	}
+	attempt, err := s.prepareDirectTaskAttempt(task)
+	if err != nil {
+		return nil, err
+	}
+	if task.ProviderRequestID != "" {
+		attempt.ProviderRequestID, attempt.DispatchState = task.ProviderRequestID, "accepted"
+	}
+	if err := s.repo.CreateRouteAttempt(attempt); err != nil {
+		return nil, err
+	}
+	return attempt, nil
+}
+
+// Explicit retries persist this fresh, unsent attempt with the new reservation.
+// Missing records during worker recovery still go through the conservative guard.
+func (s *Service) prepareDirectTaskAttempt(task *model.Task) (*model.RouteAttempt, error) {
 	id, err := s.repo.NextPrefixedID("ATTEMPT")
 	if err != nil {
 		return nil, err
@@ -36,12 +52,6 @@ func (s *Service) createDirectTaskAttempt(task *model.Task) (*model.RouteAttempt
 			return nil, err
 		}
 		attempt.ChannelID, attempt.ChannelModelID = binding.ChannelID, binding.ChannelModelID
-	}
-	if task.ProviderRequestID != "" {
-		attempt.ProviderRequestID, attempt.DispatchState = task.ProviderRequestID, "accepted"
-	}
-	if err := s.repo.CreateRouteAttempt(attempt); err != nil {
-		return nil, err
 	}
 	return attempt, nil
 }

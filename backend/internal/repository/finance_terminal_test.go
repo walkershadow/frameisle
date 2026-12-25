@@ -269,7 +269,7 @@ func TestRetryTaskRejectsBeforeNewReservation(t *testing.T) {
 	db := newBillingTerminalDB(t, "sqlite")
 	original := seedBillingTerminalOrder(t, db, "order", model.BillingStatusRunning, model.TaskStatusRunning)
 	next := model.BillingOrder{ID: "retry", UserID: original.UserID, TaskID: original.TaskID, IdempotencyKey: "retry", Status: model.BillingStatusReserved, AmountMicrocredits: 100}
-	_, err := New(db).RetryTaskWithBilling(original.UserID, &model.Task{ID: original.TaskID}, &next, 100)
+	_, err := New(db).RetryTaskWithBilling(original.UserID, &model.Task{ID: original.TaskID}, &next, 100, nil)
 	if !errors.Is(err, ErrTaskNotRetryable) {
 		t.Fatalf("error=%v", err)
 	}
@@ -375,7 +375,7 @@ func TestRetryTaskAndAutoRefundConcurrencyPostgres(t *testing.T) {
 	next := model.BillingOrder{ID: "retry", UserID: order.UserID, TaskID: order.TaskID, IdempotencyKey: "retry", Status: model.BillingStatusReserved, AmountMicrocredits: 100}
 	go func() {
 		<-start
-		_, err := New(db.WithContext(ctx)).RetryTaskWithBilling(order.UserID, &model.Task{ID: order.TaskID}, &next, 100, func(_ *Repository, task *model.Task, previous *model.BillingOrder) error {
+		_, err := New(db.WithContext(ctx)).RetryTaskWithBilling(order.UserID, &model.Task{ID: order.TaskID}, &next, 100, nil, func(_ *Repository, task *model.Task, previous *model.BillingOrder) error {
 			if task.ExecutionDiagnosticJSON != `{"submissionOutcome":"not_submitted"}` || previous.ID != order.ID {
 				return ErrTaskBillingReview
 			}
@@ -449,7 +449,7 @@ func TestRetryTaskRejectsUncertainOrderUnderLock(t *testing.T) {
 	db := newBillingTerminalDB(t, "sqlite")
 	order := seedBillingTerminalOrder(t, db, "uncertain-retry", model.BillingStatusUncertain, model.TaskStatusFailed)
 	called := false
-	_, err := New(db).RetryTaskWithBilling(order.UserID, &model.Task{ID: order.TaskID}, nil, 100, func(*Repository, *model.Task, *model.BillingOrder) error {
+	_, err := New(db).RetryTaskWithBilling(order.UserID, &model.Task{ID: order.TaskID}, nil, 100, nil, func(*Repository, *model.Task, *model.BillingOrder) error {
 		called = true
 		return nil
 	})
