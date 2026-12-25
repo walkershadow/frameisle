@@ -8,7 +8,7 @@ export const comparisons = [
     { name: "Seedance 2.6", seconds: 30, credits: 280, route: "seedance2.6-count-wb-1", higgsfieldCredits: 210, fal: null },
 ];
 
-const dollars = (value: number) => `$${value.toFixed(2)}`;
+const dollars = (value: number) => `$${(Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2)}`;
 export const savings = (price: number, reference: number) => (100 * (1 - price / reference)).toFixed(1);
 
 export function comparisonSection() {

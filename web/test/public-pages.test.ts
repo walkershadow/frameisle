@@ -66,6 +66,8 @@ describe("crawlable public pages", () => {
         expect(html).toContain("width:34.19%");
         expect(html).toContain("snapshot");
         expect(html).toContain("Public rates are rounded");
+        expect(html).toContain("$0.98");
+        expect(html).not.toContain("$0.97");
     });
     test("MCP docs describe the real endpoint and credential mechanism", () => {
         const html = renderPublicPage(publicPages.find((page) => page.path === "/docs/mcp")!);
