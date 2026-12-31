@@ -644,6 +644,21 @@ html:not(.dark) .creation-chat-composer .creation-model-picker.canvas-composer-m
 html:not(.dark) .creation-home .creation-chat-composer .creation-model-picker.canvas-composer-model-picker:hover {
     background: rgba(28, 32, 37, 0.06);
 }
+.canvas-model-picker-search {
+    flex: none;
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 7px 10px;
+    border: 1px solid var(--model-picker-edge, var(--user-border, var(--border)));
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-label);
+}
+.canvas-model-picker-search:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
 .canvas-model-picker-brands {
     display: grid;
     gap: 4px;
@@ -807,6 +822,7 @@ html:not(.dark) .creation-home .creation-chat-composer .creation-model-picker.ca
 }
 
 .canvas-model-picker-option-title {
+    flex-wrap: wrap;
     flex: 1 1 14rem;
     min-width: min(100%, 14rem);
 }
@@ -872,7 +888,7 @@ html:not(.dark) .creation-home .creation-chat-composer .creation-model-picker.ca
     background: color-mix(in srgb, var(--model-price-ink) 9%, transparent);
     padding: 2px 4px;
     max-width: 100%;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     white-space: normal;
     overflow-wrap: anywhere;
 }

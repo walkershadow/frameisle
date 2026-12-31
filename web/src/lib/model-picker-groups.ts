@@ -10,6 +10,23 @@ export type ModelPickerGroup = {
     models: DisplayModelGroup[];
 };
 
+export function filterPickerGroups(groups: ModelPickerGroup[], query: string) {
+    const normalize = (value: string) =>
+        value
+            .normalize("NFKC")
+            .toLowerCase()
+            .replace(/[\s._-]+/g, "");
+    const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
+    if (!terms.length) return groups;
+    return groups.flatMap((group) => {
+        const models = group.models.filter((item) => {
+            const names = [group.label, item.label, ...item.models.map((value) => modelOptionName(value))].map(normalize);
+            return terms.every((term) => names.some((name) => name.includes(term)));
+        });
+        return models.length ? [{ ...group, models }] : [];
+    });
+}
+
 export function modelGroupSubtitle(group: ModelPickerGroup, zh: boolean) {
     const count = group.models.length;
     const product = group.kind === "product";

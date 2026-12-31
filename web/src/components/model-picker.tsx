@@ -9,7 +9,7 @@ import { canvasThemes, type CanvasTheme } from "@/lib/canvas-theme";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
 import { formatPriceRange, modelQuoteDescription, modelQuoteRequest, normalizeTierResolution, priceTierSummaryLabel, priceTiersForCurrentSelection, tokenPriceRuleDescription } from "@/lib/model-pricing";
 import { compatibleModelInGroup, configuredModelDisplayName, modelCompatibilityError, resolveCompatibleModel, type ModelRequirements } from "@/lib/model-selection";
-import { groupModelsForPicker, modelGroupSubtitle, isDirectSystemModel, modelChannelLabel, type ModelPickerGroup } from "@/lib/model-picker-groups";
+import { filterPickerGroups, groupModelsForPicker, modelGroupSubtitle, isDirectSystemModel, modelChannelLabel, type ModelPickerGroup } from "@/lib/model-picker-groups";
 import { cn } from "@/lib/utils";
 import { modelDisplayName, modelIcon, modelOptionName, resolveModelChannel, selectableModelsByCapability, type AiConfig, type ModelCapability } from "@/stores/use-config-store";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
@@ -77,7 +77,9 @@ export function ModelPicker({
     const [open, setOpen] = useState(false);
     const popoverRef = usePopoverAnchorAlign(open);
     const [availableHeight, setAvailableHeight] = useState(0);
-    const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
+    const [browseKey, setBrowseKey] = useState<string | null>(null);
+    const [query, setQuery] = useState("");
+    const [searchKey, setSearchKey] = useState<string | null>();
     const menuRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     // 画布编辑器里的弹窗要和节点面板同色；其余入口跟随工作台浮层表面。
@@ -113,6 +115,13 @@ export function ModelPicker({
     };
     const zh = useLocaleStore((s) => s.locale === "zh-CN");
     const optionGroups = useMemo(() => groupModelsForPicker(config, options, zh), [config, options, zh]);
+    const searching = open && Boolean(query.trim());
+    const visibleGroups = useMemo(() => (searching ? filterPickerGroups(optionGroups, query) : optionGroups), [optionGroups, query, searching]);
+    // 搜索默认展开首个匹配分组，手动返回目录时保留 null，清空后恢复浏览位置。
+    const matchedKey = searchKey === null ? null : ((visibleGroups.find((group) => group.key === searchKey) ?? visibleGroups[0])?.key ?? null);
+    const activeGroupKey = searching ? matchedKey : browseKey;
+    const setActiveGroupKey = searching ? setSearchKey : setBrowseKey;
+    const searchLabel = zh ? "搜索模型名称或渠道" : "Search models or channels";
     const storedCurrent = value?.trim() || "";
     // 参数档位会在选中模型后由调用方归一到其能力配置，不能因为旧模型留下的参数而禁止切换。
     const selectionRequirements = requirements ? { ...requirements, videoSeconds: undefined, imageSize: undefined, options: undefined } : undefined;
@@ -185,6 +194,7 @@ export function ModelPicker({
         if (nextOpen && !options.length && !catalogPending) onMissingConfig?.();
         if (nextOpen) window.dispatchEvent(new CustomEvent("model-picker-open", { detail: pickerId }));
         if (nextOpen) {
+            setQuery("");
             setActiveGroupKey(optionGroups.find((group) => group.models.some((item) => item.models.includes(current)))?.key ?? null);
         }
         setOpen(nextOpen);
@@ -203,6 +213,10 @@ export function ModelPicker({
         focusMenuOption(event.key === "ArrowUp");
     };
     const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.target instanceof Element && event.target.matches("input")) {
+            event.stopPropagation();
+            if (event.nativeEvent.isComposing || !["Escape", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+        }
         if (event.key === "Escape") {
             event.preventDefault();
             setOpen(false);
@@ -235,6 +249,19 @@ export function ModelPicker({
             onMouseDown={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}
         >
+            {options.length > 0 && (
+                <input
+                    type="search"
+                    className="canvas-model-picker-search"
+                    placeholder={searchLabel}
+                    aria-label={searchLabel}
+                    value={query}
+                    onChange={(event) => {
+                        setQuery(event.target.value);
+                        setSearchKey(undefined);
+                    }}
+                />
+            )}
             {options.length > 0 && catalogPending ? (
                 <div className="canvas-model-picker-status" role="status">
                     <span>{catalogMessage}</span>
@@ -245,10 +272,14 @@ export function ModelPicker({
                     ) : null}
                 </div>
             ) : null}
-            {optionGroups.length ? (
+            {searching && !visibleGroups.length ? (
+                <div className="canvas-model-picker-empty" role="status">
+                    {zh ? "未找到匹配的模型" : "No matching models"}
+                </div>
+            ) : visibleGroups.length ? (
                 activeGroupKey === null ? (
                     <div className="canvas-model-picker-brands" aria-label={translateStudio("studioCopy.sfb364c9ae62a")}>
-                        {optionGroups.map((group) => {
+                        {visibleGroups.map((group) => {
                             const groupCurrent = group.models.find((item) => item.models.includes(current));
                             return (
                                 <button
@@ -297,7 +328,7 @@ export function ModelPicker({
                             {translateStudio("giftCredits.backToFamilies")}
                         </button>
                         <div className="canvas-model-picker-brand-rail" aria-label={translateStudio("studioCopy.sbb6f60cf2eed")}>
-                            {optionGroups.map((group) => {
+                            {visibleGroups.map((group) => {
                                 return (
                                     <button key={group.key} type="button" className={cn("canvas-model-picker-brand", activeGroupKey === group.key && "is-active")} aria-pressed={activeGroupKey === group.key} onClick={() => setActiveGroupKey(group.key)}>
                                         <span className="canvas-model-picker-brand-icon">
@@ -322,7 +353,7 @@ export function ModelPicker({
                                 );
                             })}
                         </div>
-                        {optionGroups
+                        {visibleGroups
                             .filter((group) => group.key === activeGroupKey)
                             .map((group) => (
                                 <section key={group.key} className="canvas-model-picker-group canvas-model-picker-model-pane min-w-0">

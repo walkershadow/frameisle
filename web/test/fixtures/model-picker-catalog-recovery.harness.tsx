@@ -125,6 +125,28 @@ test("目录加载失败提供重试而不误跳配置，恢复后可选择模�
     expect(changes).toEqual(["picker-test::image-b"]);
 });
 
+test("按模型 ID 和渠道跨组搜索，清空恢复原分组，选择才改变模型", async () => {
+    const { changes } = await mount();
+    const input = menu().querySelector<HTMLInputElement>('input[type="search"]')!;
+    const search = async (value: string) => {
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, "value")!.set!.call(input, value);
+            input.dispatchEvent(new dom.Event("input", { bubbles: true }) as unknown as Event);
+        });
+    };
+    await search("IMAGE_B");
+    expect(button("线路B")).toBeDefined();
+    expect(button("分组A")).toBeUndefined();
+    await search("missing");
+    expect(menu().textContent).toContain("未找到匹配的模型");
+    await search("");
+    expect(button("线路A")).toBeDefined();
+    await search("分组 线路b");
+    expect(changes).toEqual([]);
+    await click("线路B");
+    expect(changes).toEqual(["picker-test::image-b"]);
+});
+
 test("目录刷新失败保留缓存模型的正常选择", async () => {
     useModelCatalogStore.setState({ status: "error" });
     const { changes } = await mount();
