@@ -6,6 +6,12 @@ description: 信封、错误码与 OpenAPI
 
 # HTTP API 合同
 
+## 后台用户注册来源
+
+仅管理员可通过 `GET /api/admin/users/:id/detail` 读取 `acquisition`。首次访问（`firstSource`、`firstMedium`）和注册前最后来源（`signupSource`、`signupMedium`）取注册前 30 天内绑定的访问记录。推广链接编码、名称和活动（`linkCode`、`linkName`、`campaign`）按注册前最后来源展示，链接名称取当前配置。
+
+`registrationMethod` 取首次成功的注册后自动登录日志。邀请人由邀请绑定确定，返回 `inviterId`、`inviterUsername`、`inviterDisplayName`。缺失字段为空字符串，不能据此推断直接访问或用后续登录补齐。
+
 ## 后台用户积分明细
 
 `GET /api/admin/users/:id/detail` 的 `creditSummary` 按 `gift` 和 `rewards` 返回可用、冻结、累计消耗、已过期和待生效微积分（`availableMicrocredits`、`reservedMicrocredits`、`consumedMicrocredits`、`expiredMicrocredits`、`pendingMicrocredits`）。Rewards 包含充值奖励和月度返赠，其余受限赠送归 Gift。汇总包含历史额度，按当前时间计算有效余额；后台读取不发放每日额度、不修改账户。

@@ -173,6 +173,19 @@ export type AdminAuditEvent = {
 };
 
 export type AdminUserDetail = {
+    acquisition: {
+        firstSource: string;
+        firstMedium: string;
+        signupSource: string;
+        signupMedium: string;
+        linkCode: string;
+        linkName: string;
+        campaign: string;
+        registrationMethod: string;
+        inviterId: string;
+        inviterUsername: string;
+        inviterDisplayName: string;
+    };
     creditSummary: Record<"gift" | "rewards", { availableMicrocredits: number; reservedMicrocredits: number; consumedMicrocredits: number; expiredMicrocredits: number; pendingMicrocredits: number }>;
     user: LocalUser;
     account: {

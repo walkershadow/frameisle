@@ -10,14 +10,15 @@ import (
 )
 
 type AdminUserDetail struct {
-	CreditSummary    *repository.AdminCreditSummary `json:"creditSummary"`
-	User             model.User                     `json:"user"`
-	Account          model.CreditAccount            `json:"account"`
-	Counts           repository.AdminUserCounts     `json:"counts"`
-	StorageUsage     repository.UserStorageUsage    `json:"storageUsage"`
-	StoredFileBytes  int64                          `json:"storedFileBytes"`
-	DailyUploadBytes int64                          `json:"dailyUploadBytes"`
-	Quota            RuntimeResourcePolicy          `json:"quota"`
+	Acquisition      repository.AdminUserAcquisition `json:"acquisition"`
+	CreditSummary    *repository.AdminCreditSummary  `json:"creditSummary"`
+	User             model.User                      `json:"user"`
+	Account          model.CreditAccount             `json:"account"`
+	Counts           repository.AdminUserCounts      `json:"counts"`
+	StorageUsage     repository.UserStorageUsage     `json:"storageUsage"`
+	StoredFileBytes  int64                           `json:"storedFileBytes"`
+	DailyUploadBytes int64                           `json:"dailyUploadBytes"`
+	Quota            RuntimeResourcePolicy           `json:"quota"`
 	// StorageCapacity 是包含已购扩容的有效账号文件容量与超额状态。
 	StorageCapacity AccountFileStorageUsage `json:"storageCapacity"`
 }
@@ -103,8 +104,13 @@ func (s *Service) AdminUserDetail(actor *model.User, userID string) (*AdminUserD
 	if err != nil {
 		return nil, err
 	}
+	acquisition, err := s.repo.AdminUserAcquisition(user.ID)
+	if err != nil {
+		return nil, err
+	}
 	return &AdminUserDetail{
-		User: *user, Account: *account, Counts: counts, StorageUsage: usage, CreditSummary: creditSummary,
+		Acquisition: acquisition,
+		User:        *user, Account: *account, Counts: counts, StorageUsage: usage, CreditSummary: creditSummary,
 		StoredFileBytes: storedFileBytes, DailyUploadBytes: dailyUploadBytes, Quota: policy.Resource,
 		StorageCapacity: *capacity,
 	}, nil

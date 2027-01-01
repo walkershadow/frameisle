@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 
 import { formatCredits } from "@/constant/credits";
 import { IconButton } from "@/pages/admin/ui/controls";
+import { userAcquisitionItems } from "@/pages/admin/users/user-acquisition";
 import { AdminDataTable, AdminEmpty, AdminStatusBadge, AdminTableEmpty, PaginationBar, type AdminStatusTone } from "./admin-ui";
 import { AdminUserStoragePanel } from "./admin-user-storage-panel";
 import { AdminUserCreationEvents } from "./admin-user-creation-events";
@@ -173,6 +174,10 @@ export function AdminUserDetailDrawer({ userId, onClose, previousUserId, nextUse
                                             })),
                                             { key: "created", label: "注册时间", children: formatTime(detail.user.createdAt) },
                                             { key: "login", label: "最后登录", children: formatTime(detail.user.lastLoginAt) },
+                                            ...userAcquisitionItems(detail.acquisition).map((item) => ({
+                                                ...item,
+                                                children: <span className="min-w-0 [overflow-wrap:anywhere]">{item.children}</span>,
+                                            })),
                                         ]}
                                     />
                                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -16,6 +16,42 @@ var (
 	ErrBulkLastActiveAdmin = errors.New("不能移除最后一个可用的管理员")
 )
 
+type AdminUserAcquisition struct {
+	FirstSource        string `json:"firstSource"`
+	FirstMedium        string `json:"firstMedium"`
+	SignupSource       string `json:"signupSource"`
+	SignupMedium       string `json:"signupMedium"`
+	LinkCode           string `json:"linkCode"`
+	LinkName           string `json:"linkName"`
+	Campaign           string `json:"campaign"`
+	RegistrationMethod string `json:"registrationMethod"`
+	InviterID          string `json:"inviterId"`
+	InviterUsername    string `json:"inviterUsername"`
+	InviterDisplayName string `json:"inviterDisplayName"`
+}
+
+func (r *Repository) AdminUserAcquisition(userID string) (AdminUserAcquisition, error) {
+	var result AdminUserAcquisition
+	// 只读注册时绑定的访问，不用当前浏览器或后续登录反推注册来源。
+	err := r.db.Table("users AS u").
+		Select(`fv.source AS first_source, fv.medium AS first_medium,
+			sv.source AS signup_source, sv.medium AS signup_medium,
+			sv.link_code, pl.name AS link_name, sv.campaign,
+			rb.inviter_user_id AS inviter_id, inviter.username AS inviter_username,
+			inviter.display_name AS inviter_display_name,
+			(SELECT l.method FROM login_logs AS l
+			 WHERE l.user_id = u.id AND l.event = 'login' AND l.source = 'registration' AND l.result = 'success'
+			 ORDER BY l.created_at, l.id LIMIT 1) AS registration_method`).
+		Joins("LEFT JOIN promotion_attributions AS a ON a.user_id = u.id").
+		Joins("LEFT JOIN promotion_visits AS fv ON fv.id = a.first_visit_id").
+		Joins("LEFT JOIN promotion_visits AS sv ON sv.id = a.signup_visit_id").
+		Joins("LEFT JOIN promotion_links AS pl ON pl.code = sv.link_code").
+		Joins("LEFT JOIN referral_bindings AS rb ON rb.invitee_user_id = u.id").
+		Joins("LEFT JOIN users AS inviter ON inviter.id = rb.inviter_user_id").
+		Where("u.id = ?", userID).Take(&result).Error
+	return result, err
+}
+
 type AdminUserCounts struct {
 	LedgerEntries        int64 `json:"ledgerEntries"`
 	Tasks                int64 `json:"tasks"`
