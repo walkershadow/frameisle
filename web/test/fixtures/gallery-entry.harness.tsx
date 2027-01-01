@@ -59,7 +59,7 @@ afterAll(async () => {
     client.clear();
     useUserStore.setState({ user: initialUser });
     await i18n.changeLanguage(initialLanguage);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => dom.requestAnimationFrame(() => resolve()));
     dom.close();
     for (const [key, descriptor] of original) {
         if (descriptor) Object.defineProperty(globalThis, key, descriptor);
